@@ -429,6 +429,12 @@ Cookie: <解密出来的 cookie>; csrftoken: <bce-user-info 的值>
 少了它服务端一律回 `{"success":false,"message":{"global":"登录凭证已过期，请重新登录"}}`——
 这句话是误导的，cookie 其实好好的。注意不是 `X-Bce-Csrf-Token`，就叫 `csrftoken`。
 
+**双端签到**：服务端按 `x-dumate-client-type` 区分网页端 / 客户端，两端每天**各能领一次**
+（网页端 200 + 客户端 300 = 500）。`loginBonusInfo` 的 `hasIssued` 是「当前这一端」领没领，
+`signInDays` / `totalPoints` 是账户共享的（双端都签的日子在 `signInDays` 里出现两次）。
+插件两端各查一次、各领一次；客户端那端额外带 `dumate-version`，
+`X-Dumate-Device-Id` / `X-Dumate-Channel` 读本机 App 数据目录，读不到就不带（不影响签到）。
+
 凭据（`lib/providers/dumate.js`）：DuMate 把 cookie 加密存在
 `~/Library/Application Support/qianfan-desktop-app/auth.json` 的 `cookies` 字段：
 
