@@ -465,3 +465,7 @@ body.cards-only .foot { padding-bottom: 12px; }
 .echip.warn { color: var(--warn); background: var(--warn-bg); }
 .echip.ok { color: var(--ok); background: var(--ok-bg); }
 .epic-home .eup { margin-top: 8px; color: var(--t3); }
+.ehome-title[role="button"] { cursor: pointer; user-select: none; }
+.ehome-title .chev { font-size: 10px; color: var(--t3); width: 10px; }
+.epic-home.folded .ehome-body { display: none; }
+.epic-home.folded .card-head { margin-bottom: 0; }

@@ -394,6 +394,7 @@ function renderDetail() {
           ${isDoubao ? '<button class="btn tiny" id="btn-doubao">配置 Cookie</button>' : ''}
           ${isBuddy ? '<button class="btn tiny" id="btn-buddy">手动粘贴</button>' : ''}
           <button class="btn tiny primary" id="btn-checkin">${isEpic ? '检查一遍' : '立刻签到'}</button>
+          <button class="btn tiny" id="btn-close-detail" title="收起详情，回到首页">收起 ▴</button>
         </div>
       </div>
       <div class="row"><span class="label">登录状态</span>
@@ -589,6 +590,7 @@ function renderDetail() {
   makeCollapsible(box)
 
   $('#btn-checkin').onclick = () => checkin(p.id)
+  $('#btn-close-detail').onclick = () => select('')
   $('#btn-refresh').onclick = () => loadPanel(p.id, { force: true })
   $('#btn-save').onclick = () => saveProviderConfig(p.id)
   const loginBtn = $('#btn-login')
@@ -1035,23 +1037,33 @@ function renderEpicHome() {
   const games = panel && panel.epic ? panel.epic.current : null
   const upcoming = panel && panel.epic ? panel.epic.upcoming : []
   const left = games ? games.filter(g => !g.claimed).length : 0
+  const folded = PREFS.collapsed.__epic === true
+  box.classList.toggle('folded', folded)
   const chip = !games ? ''
     : !games.length ? '<span class="echip">本周没有</span>'
       : left ? `<span class="echip warn">${left} 款待领取</span>` : '<span class="echip ok">本周已领</span>'
   box.innerHTML = `
     <div class="card-head">
-      <h2 class="ehome-title">Epic 每周免费游戏 ${chip}</h2>
+      <h2 class="ehome-title" id="ehome-toggle" role="button" tabindex="0" aria-expanded="${!folded}" title="${folded ? '点一下展开' : '点一下收起'}"><span class="chev">${folded ? '▸' : '▾'}</span>Epic 每周免费游戏 ${chip}</h2>
       <div class="head-actions">
         ${linked ? '' : '<button class="btn tiny" id="ehome-login" title="登录后自动查游戏库，领完不用手动标记">登录 Epic</button>'}
         <button class="btn tiny" id="ehome-more">设置</button>
       </div>
     </div>
-    <div class="epic-games">${games
+    <div class="epic-games ehome-body">${games
       ? (games.length ? games.map(g => epicRowHTML(g, linked)).join('') : '<span class="muted">这会儿没有免费游戏，等下一轮</span>')
       : `<span class="muted">${esc(EPIC_HOME_ERROR || '读取中…')}</span>`}</div>
-    ${upcoming && upcoming.length ? `<div class="eup">下一轮：${upcoming.map(g => `<a class="link" href="${esc(g.pageUrl)}" target="_blank" rel="noreferrer">${esc(g.title)}</a>（${esc(g.startText)} 开始）`).join('、')}</div>` : ''}`
+    ${upcoming && upcoming.length ? `<div class="eup ehome-body">下一轮：${upcoming.map(g => `<a class="link" href="${esc(g.pageUrl)}" target="_blank" rel="noreferrer">${esc(g.title)}</a>（${esc(g.startText)} 开始）`).join('、')}</div>` : ''}`
   wireEpicRows(box, linked)
   $('#ehome-more').onclick = () => select('epic')
+  const toggle = $('#ehome-toggle')
+  const flip = () => {
+    PREFS.collapsed.__epic = !folded
+    savePrefs(PREFS)
+    renderEpicHome()
+  }
+  toggle.onclick = flip
+  toggle.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip() } }
   const loginBtn = $('#ehome-login')
   if (loginBtn) loginBtn.onclick = () => startLogin('epic')
 }
