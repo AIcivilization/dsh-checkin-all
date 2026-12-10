@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import {
-  claimUrl, createEpicProvider, formatBeijing, pageSlug, parseFreeGames, promoUrl,
+  claimUrl, createEpicProvider, formatBeijing, pageSlug, parseFreeGames, promoUrl, weeklyHistory,
 } from '../lib/providers/epic.js'
 import { NEEDS_USER_OUTCOMES, OUTCOME } from '../lib/providers/base.js'
 import { isSettled } from '../lib/store.js'
@@ -190,4 +190,39 @@ test('Epic 总开关：默认开；关掉后不自动检查，「全部签一次
 
   const on = await saveConfig({ epic: 'yes' }, env)
   assert.equal(on.epic, true, '只有明确的 false 才算关')
+}))
+
+test('「最近几周」按每轮开始日期分组，新的在前，最多 8 周', () => {
+  const h = {}
+  for (let i = 0; i < 10; i += 1) {
+    const start = new Date(Date.parse('2026-10-01T16:00:00Z') + i * 7 * 86400_000)
+    h[`g${i}`] = { title: `Game ${i}`, startDate: start.toISOString(), endDate: new Date(start.getTime() + 7 * 86400_000).toISOString(), claimed: i % 2 === 0 }
+  }
+  h.g9b = { ...h.g9, title: 'Game 9b', claimed: false }
+  const weeks = weeklyHistory(h)
+  assert.equal(weeks.length, 8)
+  assert.equal(weeks[0].week, '2026-12-04', '按北京时间算那一轮哪天开始')
+  assert.deepEqual(weeks[0].games.map(g => g.title), ['Game 9', 'Game 9b'])
+  assert.equal(weeks[0].claimed, 0)
+  assert.equal(weeks[1].claimed, 1)
+})
+
+test('每周送了啥、领没领会记下来，换周后还在', () => withHome(async (env) => {
+  let t = NOW
+  let promo = FIXTURE
+  const p = createEpicProvider({ env, fetchImpl: async () => ({ ok: true, status: 200, json: async () => promo }), now: () => t })
+  let panel = await p.panel()
+  assert.equal(panel.epic.history.length, 1)
+  assert.equal(panel.epic.history[0].games[0].title, 'Strange Antiquities')
+  assert.equal(panel.epic.history[0].claimed, 0)
+  await p.mark('free1', true)
+  panel = await p.panel()
+  assert.equal(panel.epic.history[0].claimed, 1)
+
+  // 换周：本周变成 next1，上周的记录还在
+  t = Date.parse('2026-12-11T00:00:00Z')
+  panel = await p.panel({ force: true })
+  assert.deepEqual(panel.epic.current.map(g => g.offerId), ['next1'])
+  assert.deepEqual(panel.epic.history.map(w => w.games.map(g => g.title)), [['Next Week Game'], ['Strange Antiquities']])
+  assert.equal(panel.epic.history[1].claimed, 1)
 }))

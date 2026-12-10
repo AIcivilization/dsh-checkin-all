@@ -586,10 +586,13 @@ function renderDetail() {
       </div>
     </section>`}
 
-    <section class="card">
+    ${isEpic ? `<section class="card">
+      <div class="card-head"><h2>最近几周</h2></div>
+      <div id="epic-weeks" class="eweeks"><span class="muted">读取中…</span></div>
+    </section>` : `<section class="card">
       <div class="card-head"><h2>最近 14 天</h2></div>
       <div id="history" class="history"><span class="muted">读取中…</span></div>
-    </section>`
+    </section>`}`
 
   // 除第一张概览卡外，其余卡片都做成可折叠（默认折叠）
   makeCollapsible(box)
@@ -1032,6 +1035,31 @@ function wireEpicRows(box, linked) {
 
 let EPIC_HOME_ERROR = ''
 
+/** Epic「最近几周」：每轮送了哪几款、领没领（Epic 一周一换，按天列没意义） */
+function renderEpicWeeks(weeks) {
+  const box = $('#epic-weeks')
+  if (!box) return
+  if (!Array.isArray(weeks) || !weeks.length) {
+    box.innerHTML = '<span class="muted">还没有记录：装上插件之后每周会记一笔</span>'
+    return
+  }
+  box.innerHTML = weeks.map(w => {
+    const all = w.games.length
+    // 这一轮还没结束：说「还没领」，别让人以为已经错过了
+    const live = Date.parse(w.endDate) > Date.now()
+    const tag = w.claimed === all ? '<span class="echip ok">都领了</span>'
+      : w.claimed ? `<span class="echip warn">领了 ${w.claimed}/${all}</span>`
+        : live ? '<span class="echip warn">还没领</span>' : '<span class="echip">没领</span>'
+    return `<div class="eweek">
+      <div class="eweek-head"><span class="eweek-date">${esc(w.startText)} 起</span>${tag}</div>
+      ${w.games.map(g => `<div class="eweek-game${g.claimed ? ' done' : ''}">
+        <span class="mark">${g.claimed ? '✓' : '·'}</span>
+        ${g.pageUrl ? `<a class="link" href="${esc(g.pageUrl)}" target="_blank" rel="noreferrer">${esc(g.title)}</a>` : esc(g.title)}
+      </div>`).join('')}
+    </div>`
+  }).join('')
+}
+
 /** Epic 开着吗（设置里 epic: false 就是关了） */
 function epicShown() {
   return !(STATUS && STATUS.config && STATUS.config.epic === false)
@@ -1119,6 +1147,7 @@ function renderEpic(panel) {
           <span class="hint">${esc(g.startText)} 开始</span></div>`).join('')}</div>`
       : '')
   wireEpicRows(box, linked)
+  renderEpicWeeks(panel.epic && panel.epic.history)
   const note = $('#week-note')
   if (note) {
     note.textContent = panel.noteText || ''

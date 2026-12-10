@@ -492,3 +492,12 @@ body.cards-only .foot { padding-bottom: 12px; }
 .toggle input:checked + .track { background: var(--ok); }
 .toggle input:checked + .track .knob { transform: translateX(13px); }
 .toggle input:focus-visible + .track { box-shadow: 0 0 0 2px var(--accent); }
+
+/* Epic「最近几周」 */
+.eweeks { display: flex; flex-direction: column; gap: 8px; }
+.eweek + .eweek { border-top: 1px solid var(--line); padding-top: 8px; }
+.eweek-head { display: flex; align-items: center; gap: 8px; margin-bottom: 3px; }
+.eweek-date { font-size: 12px; font-weight: 600; }
+.eweek-game { display: flex; align-items: center; gap: 6px; font-size: 12px; padding: 1px 0 1px 2px; }
+.eweek-game .mark { width: 12px; color: var(--t3); text-align: center; }
+.eweek-game.done .mark { color: var(--ok); }
