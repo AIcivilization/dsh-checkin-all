@@ -166,7 +166,9 @@ function cardHTML(p, { dragging = false } = {}) {
 
 function renderIndex() {
   const box = $('#index')
-  const all = (STATUS && STATUS.providers) || []
+  // Epic 不是签到服务：单独一张卡（renderEpicHome），不混在签到卡片里
+  const all = ((STATUS && STATUS.providers) || []).filter(p => p.id !== 'epic')
+  renderEpicHome()
   if (!all.length) {
     box.innerHTML = '<div class="index-loading muted">没有可用的签到服务</div>'
     return
@@ -989,11 +991,9 @@ async function clearCredential(id) {
 }
 
 /** Epic 免费游戏列表：每款一行，没领的给「去领取 ↗」+「我领好了」 */
-function renderEpic(panel) {
-  const box = $('#week')
-  if (!box) return
-  const { current = [], upcoming = [], linked = false } = panel.epic || {}
-  const row = (g) => `<div class="egame${g.claimed ? ' done' : ''}">
+/** 一款免费游戏一行：没领的给「去领取 ↗」+「我领好了」 */
+function epicRowHTML(g, linked) {
+  return `<div class="egame${g.claimed ? ' done' : ''}">
       ${g.image ? `<img class="eimg" src="${esc(g.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '<div class="eimg"></div>'}
       <div class="einfo">
         <div class="etitle">${esc(g.title)}</div>
@@ -1011,16 +1011,62 @@ function renderEpic(panel) {
         </div>
       </div>
     </div>`
-  box.innerHTML = (current.length ? current.map(row).join('') : '<span class="muted">这会儿没有免费游戏，等下一轮</span>')
+}
+
+function wireEpicRows(box, linked) {
+  // 点了「去领取」：等你从浏览器切回来，自动再查一次游戏库（登录了才有用）
+  for (const el of box.querySelectorAll('[data-epic-claim]')) el.addEventListener('click', () => { EPIC_RECHECK = linked })
+  for (const el of box.querySelectorAll('[data-epic-mark]')) el.onclick = () => markEpic(el.dataset.epicMark, true, el)
+  for (const el of box.querySelectorAll('[data-epic-unmark]')) el.onclick = () => markEpic(el.dataset.epicUnmark, false, el)
+}
+
+let EPIC_HOME_ERROR = ''
+
+/** 首页的 Epic 卡：本周的游戏 + 领取按钮直接摆出来，不用点进详情 */
+function renderEpicHome() {
+  const box = $('#epic-home')
+  if (!box) return
+  const p = providerOf('epic')
+  // 只在首页显示：看别的服务详情时不占地方，看 Epic 详情时详情页里已经有完整列表
+  if (!p || CURRENT) { box.classList.add('hidden'); return }
+  box.classList.remove('hidden')
+  const panel = PANELS.get('epic')
+  const linked = Boolean(p.account && p.account.linked)
+  const games = panel && panel.epic ? panel.epic.current : null
+  const upcoming = panel && panel.epic ? panel.epic.upcoming : []
+  const left = games ? games.filter(g => !g.claimed).length : 0
+  const chip = !games ? ''
+    : !games.length ? '<span class="echip">本周没有</span>'
+      : left ? `<span class="echip warn">${left} 款待领取</span>` : '<span class="echip ok">本周已领</span>'
+  box.innerHTML = `
+    <div class="card-head">
+      <h2 class="ehome-title">Epic 每周免费游戏 ${chip}</h2>
+      <div class="head-actions">
+        ${linked ? '' : '<button class="btn tiny" id="ehome-login" title="登录后自动查游戏库，领完不用手动标记">登录 Epic</button>'}
+        <button class="btn tiny" id="ehome-more">设置</button>
+      </div>
+    </div>
+    <div class="epic-games">${games
+      ? (games.length ? games.map(g => epicRowHTML(g, linked)).join('') : '<span class="muted">这会儿没有免费游戏，等下一轮</span>')
+      : `<span class="muted">${esc(EPIC_HOME_ERROR || '读取中…')}</span>`}</div>
+    ${upcoming && upcoming.length ? `<div class="eup">下一轮：${upcoming.map(g => `<a class="link" href="${esc(g.pageUrl)}" target="_blank" rel="noreferrer">${esc(g.title)}</a>（${esc(g.startText)} 开始）`).join('、')}</div>` : ''}`
+  wireEpicRows(box, linked)
+  $('#ehome-more').onclick = () => select('epic')
+  const loginBtn = $('#ehome-login')
+  if (loginBtn) loginBtn.onclick = () => startLogin('epic')
+}
+
+function renderEpic(panel) {
+  const box = $('#week')
+  if (!box) return
+  const { current = [], upcoming = [], linked = false } = panel.epic || {}
+  box.innerHTML = (current.length ? current.map(g => epicRowHTML(g, linked)).join('') : '<span class="muted">这会儿没有免费游戏，等下一轮</span>')
     + (upcoming.length
       ? `<div class="eup"><div class="eup-head">下一轮预告</div>${upcoming.map(g => `<div class="eup-row">
           <a class="link" href="${esc(g.pageUrl)}" target="_blank" rel="noreferrer">${esc(g.title)}</a>
           <span class="hint">${esc(g.startText)} 开始</span></div>`).join('')}</div>`
       : '')
-  // 点了「去领取」：等你从浏览器切回来，自动再查一次游戏库（登录了才有用）
-  for (const el of box.querySelectorAll('[data-epic-claim]')) el.addEventListener('click', () => { EPIC_RECHECK = linked })
-  for (const el of box.querySelectorAll('[data-epic-mark]')) el.onclick = () => markEpic(el.dataset.epicMark, true, el)
-  for (const el of box.querySelectorAll('[data-epic-unmark]')) el.onclick = () => markEpic(el.dataset.epicUnmark, false, el)
+  wireEpicRows(box, linked)
   const note = $('#week-note')
   if (note) {
     note.textContent = panel.noteText || ''
@@ -1030,10 +1076,18 @@ function renderEpic(panel) {
 
 let EPIC_RECHECK = false
 window.addEventListener('focus', () => {
-  if (!EPIC_RECHECK || CURRENT !== 'epic') return
+  if (!EPIC_RECHECK) return
   EPIC_RECHECK = false
   // 稍等一下：Epic 下单完成到游戏库里出现有几秒延迟
-  setTimeout(() => { void checkin('epic') }, 3000)
+  setTimeout(async () => {
+    try {
+      const r = await api('/checkin', { method: 'POST', body: { id: 'epic' } })
+      if (r.ok && r.result && r.result.outcome === 'already_claimed') banner('Epic：游戏库里查到了，本周已领', 'ok')
+      if (r.status) STATUS = r.status
+    } catch { /* 下次刷新再说 */ }
+    await loadPanel('epic', { force: true })
+    renderIndex()
+  }, 3000)
 })
 
 async function markEpic(offerId, claimed, btn) {
@@ -1047,6 +1101,7 @@ async function markEpic(offerId, claimed, btn) {
     if (r.panel) {
       PANELS.set('epic', r.panel)
       if (CURRENT === 'epic') renderWeek(r.panel)
+      renderEpicHome()
     }
     // 「本周全领了」要落到记账里，卡片才会变成「本周已领」
     const all = r.panel && r.panel.epic && r.panel.epic.current
@@ -1153,15 +1208,17 @@ function renderHistory(recent) {
 
 async function loadPanel(id, { force = false } = {}) {
   const week = $('#week')
-  if (week && !force && !PANELS.has(id)) week.innerHTML = '<span class="muted">读取中…</span>'
+  if (week && id === CURRENT && !force && !PANELS.has(id)) week.innerHTML = '<span class="muted">读取中…</span>'
   try {
     const r = await api(`/signin?id=${encodeURIComponent(id)}`)
     if (r.ok) {
       // /signin 返回的是平铺的签到表 { ok, id, days, today, ... }，不是 { panel: {...} }
       PANELS.set(id, r)
       if (id === CURRENT) renderWeek(r)
+      if (id === 'epic') { EPIC_HOME_ERROR = ''; renderEpicHome() }
     } else {
       PANELS.delete(id)
+      if (id === 'epic') { EPIC_HOME_ERROR = r.message || '读不到本周免费游戏'; renderEpicHome() }
       if (id === CURRENT) week.innerHTML = `<span class="muted">${esc(r.message || '读不到签到表')}</span>`
     }
   } catch (error) {
@@ -1184,6 +1241,8 @@ async function refresh({ withPanels = true } = {}) {
     document.body.classList.toggle('cards-only', !p)
     renderIndex()
     renderDetail()
+    // 首页的 Epic 卡要数据：第一次进来拉一次
+    if (!PANELS.has('epic') && providerOf('epic')) void loadPanel('epic')
     if (withPanels && p) {
       for (const item of status.providers || []) {
         if (!item.account || !item.account.loggedIn) continue
