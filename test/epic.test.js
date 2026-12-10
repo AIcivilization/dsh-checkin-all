@@ -168,3 +168,26 @@ test('接口挂了就报错，交给调度器退避重试', () => withHome(async
   const p = createEpicProvider({ env, fetchImpl: async () => ({ ok: false, status: 503 }), now: () => NOW })
   await assert.rejects(p.run({ trigger: 'auto' }), { code: 'EPIC_HTTP' })
 }))
+
+test('Epic 总开关：默认开；关掉后不自动检查，「全部签一次」也不带它', () => withHome(async (env) => {
+  const { DEFAULT_CONFIG, loadConfig, saveConfig, providerConfig } = await import('../lib/store.js')
+  const { Runner } = await import('../lib/runner.js')
+  assert.equal(DEFAULT_CONFIG.epic, true)
+  assert.equal(providerConfig(await loadConfig(env), 'epic').enabled, true)
+
+  const off = await saveConfig({ epic: false }, env)
+  assert.equal(off.epic, false)
+  assert.equal(providerConfig(off, 'epic').enabled, false, '关掉后调度器不碰它')
+  assert.equal(providerConfig({ ...off, providers: { epic: { enabled: true } } }, 'epic').enabled, false, '单独设置也盖不过总开关')
+  assert.equal(providerConfig(off, 'lingxi').enabled, true, '别的服务不受影响')
+
+  const runner = new Runner({ env })
+  const seen = []
+  runner.run = async (id) => { seen.push(id); return { ok: true, provider: id } }
+  await runner.runAll({ trigger: 'manual' })
+  assert.ok(!seen.includes('epic'))
+  assert.ok(seen.includes('lingxi'))
+
+  const on = await saveConfig({ epic: 'yes' }, env)
+  assert.equal(on.epic, true, '只有明确的 false 才算关')
+}))

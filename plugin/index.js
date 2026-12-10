@@ -14,6 +14,7 @@
 //   timeZone     时区覆盖，默认跟随本机
 //   catchUp      过了时间才开机是否补签，默认 true
 //   notify       签完是否提示，默认 true
+//   epic         Epic 每周免费游戏，默认 true；false = 面板不显示、不检查、不提醒
 
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -56,6 +57,7 @@ export function apply(ctx, config = {}) {
     if (typeof cfg.enabled === 'boolean' && current.enabled === DEFAULT_CONFIG.enabled) patch.enabled = cfg.enabled
     if (typeof cfg.catchUp === 'boolean' && current.catchUp === DEFAULT_CONFIG.catchUp) patch.catchUp = cfg.catchUp
     if (typeof cfg.notify === 'boolean' && current.notify === DEFAULT_CONFIG.notify) patch.notify = cfg.notify
+    if (typeof cfg.epic === 'boolean' && current.epic === DEFAULT_CONFIG.epic) patch.epic = cfg.epic
     if (typeof cfg.timeZone === 'string' && cfg.timeZone && !current.timeZone) patch.timeZone = cfg.timeZone
     if (Object.keys(patch).length) await saveConfig(patch)
   }

@@ -558,6 +558,12 @@ function renderDetail() {
 
     <section class="card">
       <div class="card-head"><h2>设置</h2></div>
+      ${isEpic ? `<div class="field">
+        <label class="switch">
+          <input type="checkbox" id="p-epic-show" checked>
+          <span>使用 Epic 免费游戏（关掉后首页不显示、不自动检查、不提醒，随时能在首页底部再打开）</span>
+        </label>
+      </div>` : ''}
       <div class="field">
         <label class="switch">
           <input type="checkbox" id="p-enabled" ${p.config && p.config.enabled ? 'checked' : ''}>
@@ -593,6 +599,8 @@ function renderDetail() {
   $('#btn-close-detail').onclick = () => select('')
   $('#btn-refresh').onclick = () => loadPanel(p.id, { force: true })
   $('#btn-save').onclick = () => saveProviderConfig(p.id)
+  const epicShow = $('#p-epic-show')
+  if (epicShow) epicShow.onchange = () => { if (!epicShow.checked) void setEpicShown(false) }
   const loginBtn = $('#btn-login')
   if (loginBtn) loginBtn.onclick = () => startLogin(p.id)
 
@@ -1024,6 +1032,28 @@ function wireEpicRows(box, linked) {
 
 let EPIC_HOME_ERROR = ''
 
+/** Epic 开着吗（设置里 epic: false 就是关了） */
+function epicShown() {
+  return !(STATUS && STATUS.config && STATUS.config.epic === false)
+}
+
+/** 打开 / 关掉 Epic：关掉 = 首页不显示、不自动检查、不提醒 */
+async function setEpicShown(on) {
+  try {
+    const r = await api('/config', { method: 'POST', body: { epic: Boolean(on) } })
+    if (!r.ok) { banner(r.message || '没保存上', 'bad'); return }
+    if (!on) {
+      PANELS.delete('epic')
+      if (CURRENT === 'epic') CURRENT = ''
+    }
+    // 先刷新再提示：refresh 会按登录状态重设横幅，放前面会被冲掉
+    await refresh({ withPanels: false })
+    banner(on ? 'Epic 免费游戏已打开' : 'Epic 免费游戏已关掉：首页可以随时再打开', on ? 'ok' : 'info')
+  } catch (error) {
+    banner(`没保存上：${error.message}`, 'bad')
+  }
+}
+
 /** 首页的 Epic 卡：本周的游戏 + 领取按钮直接摆出来，不用点进详情 */
 function renderEpicHome() {
   const box = $('#epic-home')
@@ -1032,6 +1062,16 @@ function renderEpicHome() {
   // 只在首页显示：看别的服务详情时不占地方，看 Epic 详情时详情页里已经有完整列表
   if (!p || CURRENT) { box.classList.add('hidden'); return }
   box.classList.remove('hidden')
+  // 关掉了：不显示卡片，只留一个不起眼的「再打开」入口
+  if (!epicShown()) {
+    box.classList.remove('card')
+    box.classList.add('off')
+    box.innerHTML = '<button type="button" class="epic-restore" id="ehome-restore">＋ 显示 Epic 每周免费游戏</button>'
+    $('#ehome-restore').onclick = () => setEpicShown(true)
+    return
+  }
+  box.classList.add('card')
+  box.classList.remove('off')
   const panel = PANELS.get('epic')
   const linked = Boolean(p.account && p.account.linked)
   const games = panel && panel.epic ? panel.epic.current : null
@@ -1254,7 +1294,7 @@ async function refresh({ withPanels = true } = {}) {
     renderIndex()
     renderDetail()
     // 首页的 Epic 卡要数据：第一次进来拉一次
-    if (!PANELS.has('epic') && providerOf('epic')) void loadPanel('epic')
+    if (!PANELS.has('epic') && providerOf('epic') && epicShown()) void loadPanel('epic')
     if (withPanels && p) {
       for (const item of status.providers || []) {
         if (!item.account || !item.account.loggedIn) continue
