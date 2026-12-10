@@ -386,7 +386,10 @@ function renderDetail() {
   box.innerHTML = `
     <section class="card">
       <div class="card-head">
-        <h2>${esc(p.name)}</h2>
+        <h2 class="title-with-toggle">${esc(p.name)}${isEpic ? `
+          <label class="toggle" title="关掉后首页不显示、不自动检查、不提醒，首页可随时再打开">
+            <input type="checkbox" id="p-epic-show" checked><span class="track"><span class="knob"></span></span>
+          </label>` : ''}</h2>
         <div class="head-actions">
           ${canLogin && (!account.loggedIn || expiredNow || p.id === 'buddy' || p.id === 'epic' || WINDOW_LOGIN_IDS.includes(p.id)) ? `<button class="btn tiny" id="btn-login">${p.id === 'epic' && account.linked ? '再加一个账号' : '登录'}</button>` : ''}
           ${canManual ? '<button class="btn tiny" id="btn-cred">配置凭据</button>' : ''}
@@ -402,7 +405,9 @@ function renderDetail() {
       <div class="row"><span class="label">${isEpic ? '自动检查' : '自动签到'}</span>
         <span class="value ${p.config && p.config.enabled ? '' : 'warn'}">${
           p.config && p.config.enabled
-            ? `每天 ${esc(p.config.time)}${p.timeZoneMode === 'fixed' ? `（${esc(p.timeZone)}）` : ''}${p.config.catchUp ? ' · 可补签' : ''}`
+            ? isEpic
+              ? `每天 ${esc(p.config.time)}`
+              : `每天 ${esc(p.config.time)}${p.timeZoneMode === 'fixed' ? `（${esc(p.timeZone)}）` : ''}${p.config.catchUp ? ' · 可补签' : ''}`
             : '已关闭'
         }</span></div>
       ${isEpic ? '' : `<div class="row"><span class="label">连续签到</span>
@@ -556,22 +561,16 @@ function renderDetail() {
       <div id="week-note" class="note hidden"></div>
     </section>`}
 
-    <section class="card">
+    ${isEpic ? '' : `<section class="card">
       <div class="card-head"><h2>设置</h2></div>
-      ${isEpic ? `<div class="field">
-        <label class="switch">
-          <input type="checkbox" id="p-epic-show" checked>
-          <span>使用 Epic 免费游戏（关掉后首页不显示、不自动检查、不提醒，随时能在首页底部再打开）</span>
-        </label>
-      </div>` : ''}
       <div class="field">
         <label class="switch">
           <input type="checkbox" id="p-enabled" ${p.config && p.config.enabled ? 'checked' : ''}>
-          <span>${isEpic ? '每天自动看一眼有没有新的免费游戏' : '每天自动签到'}</span>
+          <span>每天自动签到</span>
         </label>
       </div>
       <div class="field">
-        <label for="p-time">${isEpic ? '检查时间' : '签到时间'}</label>
+        <label for="p-time">签到时间</label>
         <input type="time" id="p-time" step="60" value="${esc(p.config ? p.config.time : '09:00')}">
         <span class="hint">${p.timeZoneMode === 'fixed' ? `按 ${esc(p.timeZone)} 算日期` : '按本机时区'}</span>
       </div>
@@ -585,7 +584,7 @@ function renderDetail() {
         <button class="btn primary" id="btn-save">保存设置</button>
         <span id="save-msg" class="hint"></span>
       </div>
-    </section>
+    </section>`}
 
     <section class="card">
       <div class="card-head"><h2>最近 14 天</h2></div>
@@ -598,7 +597,8 @@ function renderDetail() {
   $('#btn-checkin').onclick = () => checkin(p.id)
   $('#btn-close-detail').onclick = () => select('')
   $('#btn-refresh').onclick = () => loadPanel(p.id, { force: true })
-  $('#btn-save').onclick = () => saveProviderConfig(p.id)
+  const saveBtn0 = $('#btn-save')
+  if (saveBtn0) saveBtn0.onclick = () => saveProviderConfig(p.id)
   const epicShow = $('#p-epic-show')
   if (epicShow) epicShow.onchange = () => { if (!epicShow.checked) void setEpicShown(false) }
   const loginBtn = $('#btn-login')
@@ -1087,7 +1087,7 @@ function renderEpicHome() {
       <h2 class="ehome-title" id="ehome-toggle" role="button" tabindex="0" aria-expanded="${!folded}" title="${folded ? '点一下展开' : '点一下收起'}"><span class="chev">${folded ? '▸' : '▾'}</span>Epic 每周免费游戏 ${chip}</h2>
       <div class="head-actions">
         ${linked ? '' : '<button class="btn tiny" id="ehome-login" title="登录后自动查游戏库，领完不用手动标记">登录 Epic</button>'}
-        <button class="btn tiny" id="ehome-more">设置</button>
+        <button class="btn tiny" id="ehome-more" title="登录账号、开关、领取记录">详情</button>
       </div>
     </div>
     <div class="epic-games ehome-body">${games
