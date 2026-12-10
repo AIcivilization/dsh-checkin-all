@@ -432,7 +432,9 @@ function renderDetail() {
       </div>
       <div id="week" class="epic-games"><span class="muted">读取中…</span></div>
       <div id="week-note" class="note hidden"></div>
-      <p class="hint">「去领取」会在你自己的浏览器里打开 Epic 的下单页（那边登录着就直接是 0 元下单，没登录会先让你登一次，之后浏览器会一直记着）。领完回来点「我领好了」，这周就算领过了。</p>
+      <p class="hint">「去领取」会在你自己的浏览器里打开 Epic 的下单页（那边登录着就直接是 0 元下单，没登录会先让你登一次，之后浏览器会一直记着）。${account.linked
+        ? '领完切回这里会自动查游戏库，查到了就显示「已入库」，不用手动标记。'
+        : '领完回来点「我领好了」，这周就算领过了。登录 Epic 之后能自动查游戏库，不用手动标记。'}</p>
     </section>
     ` : ''}
 
