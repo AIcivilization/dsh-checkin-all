@@ -338,11 +338,52 @@ body.cards-only .head-title:hover { opacity: 1; }
 .igroup-toggle .chev { font-size: 9px; }
 .igroup-add {
   appearance: none; font-family: inherit; cursor: pointer;
-  width: 100%; margin-top: 8px; padding: 7px;
-  border: 1px dashed var(--line); border-radius: 9px;
-  background: none; color: var(--t3); font-size: 11.5px;
+  width: 100%; margin-top: 8px; padding: 8px;
+  border: 1px solid var(--hl, #f5a300); border-radius: 9px;
+  /* 这行是 AI 才能干的事，故意用金色/橙色闪一下，让人一眼看到 */
+  background:
+    linear-gradient(100deg, transparent 20%, rgba(255,255,255,.55) 42%, transparent 62%) no-repeat,
+    color-mix(in srgb, var(--hl, #f5a300) 10%, var(--panel));
+  background-size: 220% 100%, auto;
+  color: var(--hl-text, #b25f00);
+  font-size: 12.5px; font-weight: 650; letter-spacing: .01em;
+  animation: igroup-add-shine 4.2s ease-in-out infinite;
+  transition: color .15s, border-color .15s, box-shadow .15s;
 }
-.igroup-add:hover { color: var(--accent); border-color: var(--accent); }
+.igroup-add:hover {
+  color: var(--hl-text-hover, #8a4700);
+  border-color: var(--hl-strong, #ff8c00);
+  box-shadow: 0 0 0 1px var(--hl-strong, #ff8c00) inset, 0 0 10px var(--hl-glow, rgba(255,150,0,.35));
+  animation-duration: 2.2s;
+}
+.igroup-add:active { transform: translateY(.5px); }
+@keyframes igroup-add-shine {
+  0%, 55% { background-position: 140% 0, 0 0; }
+  100% { background-position: -60% 0, 0 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .igroup-add { animation: none; }
+}
+/* 不支持 color-mix / color-mix 失效时退回纯色底，保证依然显眼 */
+@supports not (background: color-mix(in srgb, red 8%, white)) {
+  .igroup-add { background: #fff5e0; color: #b25f00; }
+}
+
+/* 暗色主题：金色要更亮一档，不然贴在深底上看不清 */
+@media (prefers-color-scheme: dark) {
+  .igroup-add {
+    --hl: #f5b942;
+    --hl-strong: #ffb000;
+    --hl-text: #ffc95e;
+    --hl-text-hover: #ffd98a;
+    --hl-glow: rgba(255, 185, 66, .35);
+    background:
+      linear-gradient(100deg, transparent 20%, rgba(255,255,255,.20) 42%, transparent 62%) no-repeat,
+      rgba(245, 184, 66, .13);
+    background-size: 220% 100%, auto;
+    border-color: rgba(245, 184, 66, .7);
+  }
+}
 
 /* 拖动排序 */
 .icard { cursor: grab; }
