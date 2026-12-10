@@ -20,11 +20,13 @@ const reply = (status, body) => ({ ok: status < 400, status, text: async () => J
 
 /**
  * 假的 Epic：设备码登录要轮询 pendingPolls 次才确认；
- * deviceAuth 的 secret 对得上才给 token；游戏库是 owned 数组。
+ * disabled 里的客户端一律回 client_disabled（现实里 iOS 已经停用）；
+ * deviceAuth 只认建它的那个客户端，secret 对得上才给 token；游戏库是 owned 数组。
  */
-function fakeEpic({ pendingPolls = 2, owned = [], deadSecret = false, promo = null } = {}) {
+function fakeEpic({ pendingPolls = 2, owned = [], deadSecret = false, promo = null, disabled = ['ios'] } = {}) {
   const calls = []
   let polls = 0
+  let deviceAuthClient = ''
   const fetchImpl = async (url, init = {}) => {
     const u = new URL(url)
     const form = init.body ? Object.fromEntries(new URLSearchParams(init.body)) : {}
@@ -33,18 +35,20 @@ function fakeEpic({ pendingPolls = 2, owned = [], deadSecret = false, promo = nu
     if (u.pathname.endsWith('/freeGamesPromotions')) return reply(200, promo)
     if (u.pathname.endsWith('/oauth/token')) {
       const client = clientOf(auth)
+      if (disabled.includes(client)) return reply(400, { errorCode: 'errors.com.epicgames.account.client_disabled', errorMessage: 'Sorry the client you are using has been disabled' })
       if (form.grant_type === 'client_credentials' && client === 'switch') return reply(200, { access_token: 'anon' })
       if (form.grant_type === 'device_code') {
         polls += 1
         if (polls <= pendingPolls) return reply(400, { errorCode: 'errors.com.epicgames.account.oauth.authorization_pending' })
         return reply(200, { access_token: 'switch-user', account_id: 'acc1', displayName: '玩家一号' })
       }
-      if (form.grant_type === 'exchange_code' && form.exchange_code === 'ex-switch-user' && client === 'ios') return reply(200, { access_token: 'ios-user', account_id: 'acc1' })
-      if (form.grant_type === 'device_auth' && client === 'ios') {
+      if (form.grant_type === 'exchange_code' && form.exchange_code === 'ex-switch-user') return reply(200, { access_token: `${client}-user`, account_id: 'acc1' })
+      if (form.grant_type === 'device_auth') {
+        if (client !== deviceAuthClient) return reply(400, { errorCode: 'errors.com.epicgames.account.invalid_account_credentials', errorMessage: 'wrong client' })
         if (deadSecret || form.secret !== 'sec1') return reply(400, { errorCode: 'errors.com.epicgames.account.invalid_account_credentials', errorMessage: 'Sorry the account credentials you are using are invalid' })
-        return reply(200, { access_token: 'ios-device', account_id: form.account_id, displayName: '玩家一号' })
+        return reply(200, { access_token: 'device-token', account_id: form.account_id, displayName: '玩家一号' })
       }
-      if (form.grant_type === 'exchange_code' && form.exchange_code === 'ex-ios-device' && client === 'launcher') return reply(200, { access_token: 'launcher', account_id: 'acc1', displayName: '玩家一号' })
+      if (form.grant_type === 'exchange_code' && form.exchange_code === 'ex-device-token' && client === 'launcher') return reply(200, { access_token: 'launcher', account_id: 'acc1', displayName: '玩家一号' })
       return reply(400, { errorCode: 'errors.com.epicgames.common.oauth.invalid_request', errorMessage: `unexpected ${form.grant_type}/${client}` })
     }
     if (u.pathname.endsWith('/oauth/deviceAuthorization')) {
@@ -52,7 +56,7 @@ function fakeEpic({ pendingPolls = 2, owned = [], deadSecret = false, promo = nu
     }
     if (u.pathname.endsWith('/oauth/exchange')) return reply(200, { code: `ex-${auth.replace(/^bearer /, '')}` })
     if (u.pathname.endsWith('/public/account/acc1/deviceAuth')) {
-      assert.equal(auth, 'bearer ios-user', 'deviceAuth 要用 iOS 客户端的 token 建')
+      deviceAuthClient = auth.replace(/^bearer /, '').replace(/-user$/, '')
       return reply(200, { deviceId: 'dev1', accountId: 'acc1', secret: 'sec1' })
     }
     if (u.pathname.endsWith('/account/acc1/entitlements')) {
@@ -63,7 +67,7 @@ function fakeEpic({ pendingPolls = 2, owned = [], deadSecret = false, promo = nu
     }
     return reply(404, { errorCode: 'errors.com.epicgames.common.not_found' })
   }
-  return { fetchImpl, calls }
+  return { fetchImpl, calls, get deviceAuthClient() { return deviceAuthClient }, set deviceAuthClient(v) { deviceAuthClient = v } }
 }
 
 async function withHome(fn) {
@@ -73,7 +77,7 @@ async function withHome(fn) {
 
 const noWait = async () => {}
 
-test('设备码登录：等确认 → 换 iOS 客户端 → 建长期登录（deviceAuth）', async () => {
+test('设备码登录：等确认 → 换 Android 客户端 → 建长期登录（deviceAuth）', async () => {
   const { fetchImpl, calls } = fakeEpic({ pendingPolls: 2 })
   const device = await startDeviceLogin({ fetchImpl })
   assert.equal(device.userCode, 'ABCD1234')
@@ -82,7 +86,27 @@ test('设备码登录：等确认 → 换 iOS 客户端 → 建长期登录（de
   assert.equal(tok.access_token, 'switch-user')
   assert.equal(calls.filter(c => c.grant === 'device_code').length, 3, '前两次是 authorization_pending')
   const auth = await createDeviceAuth(tok, { fetchImpl })
-  assert.deepEqual(auth, { accountId: 'acc1', deviceId: 'dev1', secret: 'sec1', displayName: '玩家一号' })
+  assert.deepEqual(auth, { accountId: 'acc1', deviceId: 'dev1', secret: 'sec1', displayName: '玩家一号', client: 'android' })
+})
+
+test('Android 也被停用了：自动换 Switch 客户端建长期登录，之后用它查库', async () => {
+  const fake = fakeEpic({ disabled: ['ios', 'android'], owned: [{ catalogItemId: 'game-a' }] })
+  const tok = await pollDeviceLogin(await startDeviceLogin({ fetchImpl: fake.fetchImpl }), { fetchImpl: fake.fetchImpl, wait: noWait })
+  const auth = await createDeviceAuth(tok, { fetchImpl: fake.fetchImpl })
+  assert.equal(auth.client, 'switch')
+  const lt = await launcherToken(auth, { fetchImpl: fake.fetchImpl })
+  assert.ok((await fetchOwnedItems(lt, { fetchImpl: fake.fetchImpl })).has('game-a'))
+})
+
+test('客户端全被停用：报 client_disabled，不当成账号失效', async () => {
+  const fake = fakeEpic({ disabled: ['ios', 'android', 'switch'] })
+  await assert.rejects(createDeviceAuth({ access_token: 'switch-user', account_id: 'acc1' }, { fetchImpl: fake.fetchImpl, clients: ['android'] }), { code: 'EPIC_CLIENT_DISABLED' })
+})
+
+test('当初建长期登录的客户端后来被停用：提示重新登录', async () => {
+  const fake = fakeEpic({ disabled: ['ios'] })
+  fake.deviceAuthClient = 'ios'
+  await assert.rejects(launcherToken({ accountId: 'acc1', deviceId: 'dev1', secret: 'sec1', client: 'ios' }, { fetchImpl: fake.fetchImpl }), { code: 'EPIC_AUTH_INVALID', message: /重新登录/ })
 })
 
 test('设备码过期就停，不会无限轮询', async () => {
@@ -97,7 +121,9 @@ test('设备码过期就停，不会无限轮询', async () => {
 
 test('长期登录 → 启动器 token → 游戏库（分页读完）', async () => {
   const many = Array.from({ length: 1000 }, (_, i) => ({ catalogItemId: `x${i}` }))
-  const { fetchImpl } = fakeEpic({ owned: [...many, { catalogItemId: 'game-a' }, { catalogItemId: 'gone', active: false }] })
+  const fake = fakeEpic({ owned: [...many, { catalogItemId: 'game-a' }, { catalogItemId: 'gone', active: false }] })
+  fake.deviceAuthClient = 'android'
+  const { fetchImpl } = fake
   const tok = await launcherToken({ accountId: 'acc1', deviceId: 'dev1', secret: 'sec1' }, { fetchImpl })
   assert.equal(tok.accessToken, 'launcher')
   const owned = await fetchOwnedItems(tok, { fetchImpl })
@@ -107,7 +133,9 @@ test('长期登录 → 启动器 token → 游戏库（分页读完）', async (
 })
 
 test('改了密码 / 撤销了：报 EPIC_AUTH_INVALID', async () => {
-  const { fetchImpl } = fakeEpic({ deadSecret: true })
+  const fake = fakeEpic({ deadSecret: true })
+  fake.deviceAuthClient = 'android'
+  const { fetchImpl } = fake
   await assert.rejects(launcherToken({ accountId: 'acc1', deviceId: 'dev1', secret: 'sec1' }, { fetchImpl }), { code: 'EPIC_AUTH_INVALID' })
 })
 
@@ -143,6 +171,7 @@ test('面板里点「登录」：后台轮询，存下长期登录，之后自�
   const saved = await listAccounts('epic', env)
   assert.equal(saved.length, 1)
   assert.equal(saved[0].deviceId, 'dev1')
+  assert.equal(saved[0].client, 'android', '记下 deviceAuth 建在哪个客户端上')
 
   // 同一个账号再登一次是更新，不重复加
   await p.loginStart()
@@ -158,8 +187,10 @@ test('面板里点「登录」：后台轮询，存下长期登录，之后自�
 }))
 
 test('库里没有 → 待领取，并说清是哪个账号没领', () => withHome(async (env) => {
-  await addAccount('epic', { accountId: 'acc1', deviceId: 'dev1', secret: 'sec1', name: '主号' }, env)
-  const { fetchImpl } = fakeEpic({ owned: [{ catalogItemId: 'other' }], promo: PROMO })
+  await addAccount('epic', { accountId: 'acc1', deviceId: 'dev1', secret: 'sec1', client: 'android', name: '主号' }, env)
+  const fake = fakeEpic({ owned: [{ catalogItemId: 'other' }], promo: PROMO })
+  fake.deviceAuthClient = 'android'
+  const { fetchImpl } = fake
   const p = createEpicProvider({ env, fetchImpl, now: () => NOW })
   const panel = await p.panel()
   assert.equal(panel.epic.current[0].claimed, false)
@@ -168,8 +199,10 @@ test('库里没有 → 待领取，并说清是哪个账号没领', () => withHo
 }))
 
 test('登录失效：提示重新登录，手动标记照样能用', () => withHome(async (env) => {
-  await addAccount('epic', { accountId: 'acc1', deviceId: 'dev1', secret: 'old', name: '主号' }, env)
-  const { fetchImpl } = fakeEpic({ promo: PROMO })
+  await addAccount('epic', { accountId: 'acc1', deviceId: 'dev1', secret: 'old', client: 'android', name: '主号' }, env)
+  const fake = fakeEpic({ promo: PROMO })
+  fake.deviceAuthClient = 'android'
+  const { fetchImpl } = fake
   const p = createEpicProvider({ env, fetchImpl, now: () => NOW })
   const r1 = await p.run({ trigger: 'manual' })
   assert.equal(r1.outcome, OUTCOME.TO_CLAIM)
