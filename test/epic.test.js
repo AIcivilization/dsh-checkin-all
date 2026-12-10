@@ -1,0 +1,170 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+import {
+  claimUrl, createEpicProvider, formatBeijing, pageSlug, parseFreeGames, promoUrl,
+} from '../lib/providers/epic.js'
+import { NEEDS_USER_OUTCOMES, OUTCOME } from '../lib/providers/base.js'
+import { isSettled } from '../lib/store.js'
+
+const NOW = Date.parse('2026-12-09T18:00:00Z') // 北京 12/10 02:00
+
+const promo = (start, end, pct) => [{ promotionalOffers: [{ startDate: start, endDate: end, discountSetting: { discountType: 'PERCENTAGE', discountPercentage: pct } }] }]
+
+function el(id, title, extra = {}) {
+  return {
+    id, title, namespace: `ns-${id}`, offerType: 'BASE_GAME',
+    keyImages: [{ type: 'Thumbnail', url: `https://img/${id}-thumb.jpg` }, { type: 'OfferImageWide', url: `https://img/${id}-wide.jpg` }],
+    price: { totalPrice: { discountPrice: 0, originalPrice: 5600, fmtPrice: { originalPrice: '¥56.00' } } },
+    offerMappings: [{ pageSlug: `${id}-page`, pageType: 'productHome' }],
+    promotions: null,
+    ...extra,
+  }
+}
+
+const FIXTURE = {
+  data: { Catalog: { searchStore: { elements: [
+    // 本周免费
+    el('free1', 'Strange Antiquities', { promotions: { promotionalOffers: promo('2026-12-03T16:00:00.000Z', '2026-12-10T16:00:00.000Z', 0), upcomingPromotionalOffers: [] } }),
+    // 普通打折，不算
+    el('sale', 'TerraScape', { promotions: { promotionalOffers: promo('2026-11-21T16:00:00.000Z', '2026-12-21T16:00:00.000Z', 70), upcomingPromotionalOffers: [] } }),
+    // 下周免费
+    el('next1', 'Next Week Game', { offerMappings: [], catalogNs: { mappings: [{ pageSlug: 'next-week', pageType: 'productHome' }] }, promotions: { promotionalOffers: [], upcomingPromotionalOffers: promo('2026-12-10T16:00:00.000Z', '2026-12-17T16:00:00.000Z', 0) } }),
+    // 下周只是打折，不算
+    el('upsale', 'Upcoming Sale', { promotions: { promotionalOffers: [], upcomingPromotionalOffers: promo('2026-12-10T16:00:00.000Z', '2027-01-07T16:00:00.000Z', 20) } }),
+    // 免费窗口已经过了
+    el('old', 'Last Week', { promotions: { promotionalOffers: promo('2026-11-26T16:00:00.000Z', '2026-12-03T16:00:00.000Z', 0), upcomingPromotionalOffers: [] } }),
+    // 没有 promotions
+    el('plain', 'Plain'),
+  ] } } },
+}
+
+function fakeFetch(json, calls = []) {
+  return async (url) => {
+    calls.push(url)
+    return { ok: true, status: 200, json: async () => json }
+  }
+}
+
+async function withHome(fn) {
+  const home = await mkdtemp(join(tmpdir(), 'epic-test-'))
+  try {
+    return await fn({ ...process.env, DSH_CHECKIN_ALL_HOME: home }, home)
+  } finally {
+    await rm(home, { recursive: true, force: true })
+  }
+}
+
+test('只挑「0 折」且在时间窗内的游戏；打折的、过期的都不算', () => {
+  const { current, upcoming } = parseFreeGames(FIXTURE, NOW)
+  assert.deepEqual(current.map(g => g.offerId), ['free1'])
+  assert.deepEqual(upcoming.map(g => g.offerId), ['next1'])
+  const g = current[0]
+  assert.equal(g.title, 'Strange Antiquities')
+  assert.equal(g.image, 'https://img/free1-wide.jpg', '优先宽图')
+  assert.equal(g.originalPrice, '¥56.00')
+  assert.equal(g.endDate, '2026-12-10T16:00:00.000Z')
+  assert.equal(g.claimUrl, 'https://store.epicgames.com/purchase?offers=1-ns-free1-free1')
+  assert.equal(g.pageUrl, 'https://store.epicgames.com/zh-CN/p/free1-page')
+  assert.equal(upcoming[0].pageUrl, 'https://store.epicgames.com/zh-CN/p/next-week')
+})
+
+test('换周那一刻：下周的变成本周的', () => {
+  const { current, upcoming } = parseFreeGames(FIXTURE, Date.parse('2026-12-10T16:00:00.000Z'))
+  assert.deepEqual(current.map(g => g.offerId), ['next1'])
+  assert.deepEqual(upcoming, [])
+})
+
+test('商店页 slug：hex 的 urlSlug 不能用，退回免费游戏页', () => {
+  assert.equal(pageSlug({ productSlug: 'ghostrunner-2/home' }), 'ghostrunner-2')
+  assert.equal(pageSlug({ urlSlug: 'a9152a8924cc4e438f0e61106ec02f7d' }), '')
+  assert.equal(pageSlug({ urlSlug: 'luftrausers' }), 'luftrausers')
+  const { current } = parseFreeGames({ data: { Catalog: { searchStore: { elements: [
+    { ...el('x', 'X', { offerMappings: [], urlSlug: 'a9152a8924cc4e438f0e61106ec02f7d' }), promotions: { promotionalOffers: promo('2026-12-01T00:00:00Z', '2026-12-20T00:00:00Z', 0) } },
+  ] } } } }, NOW)
+  assert.equal(current[0].pageUrl, 'https://store.epicgames.com/zh-CN/free-games')
+})
+
+test('格式看不懂就报错，不当成「本周没有」', () => {
+  assert.throws(() => parseFreeGames({ data: {} }, NOW), { code: 'EPIC_BAD_RESPONSE' })
+})
+
+test('链接与时间格式', () => {
+  assert.equal(claimUrl('a b', 'c'), 'https://store.epicgames.com/purchase?offers=1-a%20b-c')
+  assert.match(promoUrl('CN'), /freeGamesPromotions\?locale=zh-CN&country=CN&allowCountries=CN$/)
+  assert.equal(formatBeijing('2026-12-10T16:00:00.000Z'), '12/11 周五 00:00')
+})
+
+test('to_claim 不算「今天签完」，但也不按失败重试', () => {
+  assert.ok(NEEDS_USER_OUTCOMES.has(OUTCOME.TO_CLAIM))
+  assert.ok(isSettled({ outcome: OUTCOME.TO_CLAIM }))
+})
+
+test('没领 → 待领取（新游戏只提醒一次）；点「我领好了」→ 本周已领', () => withHome(async (env, home) => {
+  const p = createEpicProvider({ env, fetchImpl: fakeFetch(FIXTURE), now: () => NOW })
+  assert.equal((await p.account()).loggedIn, true)
+  assert.equal(p.noLogin, true)
+
+  const r1 = await p.run({ trigger: 'auto' })
+  assert.equal(r1.outcome, OUTCOME.TO_CLAIM)
+  assert.equal(r1.ok, true)
+  assert.equal(r1.notify, true)
+  assert.match(r1.message, /Strange Antiquities/)
+
+  const r2 = await p.run({ trigger: 'auto' })
+  assert.equal(r2.outcome, OUTCOME.TO_CLAIM)
+  assert.equal(r2.notify, false, '同一款不重复提醒')
+
+  const panel1 = await p.panel()
+  assert.equal(panel1.today.status, 2)
+  assert.equal(panel1.epic.current[0].claimed, false)
+  assert.equal(panel1.epic.upcoming[0].title, 'Next Week Game')
+
+  await p.mark('free1', true)
+  const r3 = await p.run({ trigger: 'auto' })
+  assert.equal(r3.outcome, OUTCOME.ALREADY)
+  const panel2 = await p.panel()
+  assert.equal(panel2.today.status, 3)
+  assert.equal(panel2.epic.current[0].claimed, true)
+
+  const saved = JSON.parse(await readFile(join(home, 'epic.json'), 'utf8'))
+  assert.equal(saved.claimed.free1.title, 'Strange Antiquities')
+
+  await p.mark('free1', false)
+  assert.equal((await p.run({ trigger: 'auto' })).outcome, OUTCOME.TO_CLAIM)
+}))
+
+test('不在列表里的游戏不让标记', () => withHome(async (env) => {
+  const p = createEpicProvider({ env, fetchImpl: fakeFetch(FIXTURE), now: () => NOW })
+  await assert.rejects(p.mark('nope', true), { code: 'EPIC_UNKNOWN_GAME' })
+}))
+
+test('这周没有免费游戏 → no_task（不是故障）', () => withHome(async (env) => {
+  const empty = { data: { Catalog: { searchStore: { elements: [] } } } }
+  const p = createEpicProvider({ env, fetchImpl: fakeFetch(empty), now: () => NOW })
+  const r = await p.run({ trigger: 'auto' })
+  assert.equal(r.outcome, OUTCOME.NO_TASK)
+  assert.equal((await p.panel()).today.status, 4)
+}))
+
+test('促销列表缓存 10 分钟；手动检查强制刷新', () => withHome(async (env) => {
+  const calls = []
+  let t = NOW
+  const p = createEpicProvider({ env, fetchImpl: fakeFetch(FIXTURE, calls), now: () => t })
+  await p.panel()
+  await p.panel()
+  assert.equal(calls.length, 1)
+  await p.run({ trigger: 'manual' })
+  assert.equal(calls.length, 2)
+  t += 11 * 60_000
+  await p.panel()
+  assert.equal(calls.length, 3)
+}))
+
+test('接口挂了就报错，交给调度器退避重试', () => withHome(async (env) => {
+  const p = createEpicProvider({ env, fetchImpl: async () => ({ ok: false, status: 503 }), now: () => NOW })
+  await assert.rejects(p.run({ trigger: 'auto' }), { code: 'EPIC_HTTP' })
+}))

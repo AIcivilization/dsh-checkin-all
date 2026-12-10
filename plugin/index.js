@@ -70,7 +70,8 @@ export function apply(ctx, config = {}) {
     run: (only, { trigger }) => runner.runAll({ trigger, only }),
     log,
     onResult: (results) => {
-      const claimed = (results || []).filter(r => r && r.ok && r.outcome === 'claimed')
+      // 领到分的，加上「有新东西等你自己去领」的（Epic 免费游戏，每款只提醒一次）
+      const claimed = (results || []).filter(r => r && r.ok && (r.outcome === 'claimed' || (r.outcome === 'to_claim' && r.notify)))
       if (!claimed.length) return
       // 签完在 DSH 里说一句（拿得到提示服务就说，拿不到只写日志）
       try {
@@ -82,7 +83,7 @@ export function apply(ctx, config = {}) {
               const meta = runner.meta().find(m => m.id === r.provider)
               return `${meta ? meta.short : r.provider}：${r.message}`
             }).join('\n')
-            notice.notify({ title: '自动签到', body })
+            notice.notify({ title: claimed.every(r => r.outcome === 'to_claim') ? '有免费游戏可以领' : '自动签到', body })
           }
         })
       } catch { /* 没有提示服务就算了 */ }

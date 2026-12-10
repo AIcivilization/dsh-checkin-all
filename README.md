@@ -5,8 +5,8 @@
 [![license](https://img.shields.io/npm/l/dsh-checkin-all?style=flat-square&color=green)](./LICENSE)
 [![node](https://img.shields.io/node/v/dsh-checkin-all?style=flat-square&logo=node.js)](https://nodejs.org)
 [![dsh](https://img.shields.io/badge/dsh-%E2%89%A50.2.0-4B32C3?style=flat-square)](https://github.com/deepseek-ai/dsh)
-[![tests](https://img.shields.io/badge/tests-183%20passing-brightgreen?style=flat-square)](./test)
-[![services](https://img.shields.io/badge/%E5%86%85%E7%BD%AE%E6%9C%8D%E5%8A%A1-11-2f6bff?style=flat-square)](#支持的服务)
+[![tests](https://img.shields.io/badge/tests-242%20passing-brightgreen?style=flat-square)](./test)
+[![services](https://img.shields.io/badge/%E5%86%85%E7%BD%AE%E6%9C%8D%E5%8A%A1-13-2f6bff?style=flat-square)](#支持的服务)
 
 **签到 / 自动签到 / 每日签到 / 打卡 / 领积分 / 多账号 / DIY 自定义签到 / DeepSeek Harness 插件**
 
@@ -24,7 +24,7 @@
 
 ## 三个重点能力
 
-### 1. 内置 12 个服务，开箱即用
+### 1. 内置 13 个服务，开箱即用
 
 装上就能签，凭据自动从本机 App 里读，不用手动配。详见下方「支持的服务」。
 
@@ -106,6 +106,7 @@ node bin/dsh-checkin-all.js set lingxi "<sid>" --name 小号
 | 商汤小浣熊 | 点「登录」弹一个独立浏览器窗口，自己登录即自动取 token（也可手贴 Cookie） | 积分 | ✅ | **北京时间** |
 | 天翼 AI（TeleAgent） | 点「登录」弹一个独立浏览器窗口，自己登录即自动取 token（也可手贴 operationToken） | 积分 | ✅ | **北京时间** |
 | OfficeAce（华为云，实验） | 点「登录」用华为云账号在浏览器里登录（每登一次加一个账号） | 积分 | ✅ | **北京时间** |
+| Epic 免费游戏 | 可选：设备码登录 Epic（一次长期有效），自动查游戏库；不登录就手动标记 | 款 | ✅ | **北京时间** |
 | **自定义服务** | 面板「添加签到服务」，AI 生成或自己贴 JSON | 自定义 | ✅ | **北京时间** |
 
 **全部服务一律按北京时间算「今天」和签到窗口，不跟随本机时区。**
@@ -128,6 +129,16 @@ node bin/dsh-checkin-all.js set lingxi "<sid>" --name 小号
 - **记账**：每个服务分开记连续天数、累计积分、最近 14 天每天的结果
 - **对话里能用**：说「帮我签到」「MiniMax 积分还有多少」「以后每天 8 点签」就行
 - **登录兜底**：凭据失效时给一个设备码或浏览器授权（CodeArts / WorkBuddy），点一下就好
+- **Epic 每周免费游戏（半自动）**：每天到点看本周免费的是哪几款、你领了没；有新的没领会提醒一次。
+  点「去领取 ↗」直接打开 Epic 的 0 元下单页（在你自己的浏览器里，那边的登录一直保留），下单就入库。
+  - **登录了 Epic**（卡片上「登录」→ 设备码，和电视、主机上登录一样）：一次登录长期有效，每天自动查游戏库，
+    领完从浏览器切回来会自动再查一次，不用手动标记。支持多个账号。
+  - **不登录**：领完点「我领好了」记一笔。
+  - 插件不替你下单——Epic 结账有风控和验证码，全自动既不稳也容易违反用户协议。
+  - 说明：查游戏库借用的是 Epic 官方客户端公开流传的 client id（和开源启动器 Legendary / Heroic 一样），
+    严格说不是 Epic 给第三方开放的用法。插件只保存 Epic 发的设备凭据（`secrets.json`，0600），不碰密码；
+    改密码或在 Epic 账号设置里撤销后需要重新登录。
+  地区默认国区，环境变量 `DSH_CHECKIN_ALL_EPIC_COUNTRY=US` 之类可改
 
 ## 安装
 
@@ -202,7 +213,7 @@ node bin/dsh-checkin-all.js unset lingxi   # 删除某个服务的手动凭据�
 
 ## 加新的签到服务（不写代码）
 
-内置 12 个服务，但外面还有一堆能签到的站点。面板底部有个 **「＋ 添加签到服务」**，
+内置 13 个服务，但外面还有一堆能签到的站点。面板底部有个 **「＋ 添加签到服务」**，
 点开有两条路：
 
 ### 方式一：让 DSH 的 AI 帮你做（推荐）

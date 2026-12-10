@@ -431,3 +431,25 @@ body.cards-only .foot { padding-bottom: 12px; }
 /* 折叠时右侧的操作按钮（刷新等）仍可点，但视觉上淡一点 */
 .card.collapsed .card-head .btn { opacity: .55; }
 .card.collapsed .card-head .btn:hover { opacity: 1; }
+
+/* Epic 免费游戏列表 */
+.epic-games { display: flex; flex-direction: column; gap: 8px; }
+.egame {
+  display: flex; gap: 10px; align-items: stretch;
+  border: 1px solid var(--line); border-radius: 10px; padding: 8px;
+  background: var(--accent-bg);
+}
+.egame.done { background: var(--ok-bg); border-color: var(--ok); }
+.eimg {
+  flex: 0 0 112px; width: 112px; height: 63px; object-fit: cover;
+  border-radius: 6px; background: var(--line);
+}
+.einfo { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.etitle { font-size: 13px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.emeta { font-size: 11px; color: var(--t3); }
+.eacts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 2px; }
+.eacts a.btn { text-decoration: none; display: inline-flex; align-items: center; }
+.eok { font-size: 11.5px; color: var(--ok); font-weight: 600; }
+.eup { margin-top: 4px; font-size: 11.5px; }
+.eup-head { color: var(--t3); margin-bottom: 3px; }
+.eup-row { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; }

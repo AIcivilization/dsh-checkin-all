@@ -122,7 +122,7 @@ function cardHTML(p, { dragging = false } = {}) {
     : '<span class="cmark bad" aria-hidden="true">✗</span>'
   const loginText = expired
     ? '已过期'
-    : loggedIn ? '已登录' : '未登录'
+    : p.noLogin ? (p.account && p.account.linked ? '已登录' : '手动标记') : loggedIn ? '已登录' : '未登录'
 
   let checkMark
   let checkText
@@ -131,10 +131,14 @@ function cardHTML(p, { dragging = false } = {}) {
     checkText = '无法签'
   } else if (todayDone) {
     checkMark = '<span class="cmark ok" aria-hidden="true">✓</span>'
-    checkText = last && last.points > 0 ? `已签 +${last.points}` : '已签'
+    checkText = p.id === 'epic' ? '本周已领' : last && last.points > 0 ? `已签 +${last.points}` : '已签'
+  } else if (lastOutcome === 'to_claim') {
+    // 有东西等你自己去领（Epic 免费游戏）
+    checkMark = '<span class="cmark warn" aria-hidden="true">!</span>'
+    checkText = '待领取'
   } else if (benign) {
     checkMark = '<span class="cmark idle" aria-hidden="true">–</span>'
-    checkText = lastOutcome === 'no_task' ? '无任务' : '未到轮次'
+    checkText = lastOutcome === 'no_task' ? (p.id === 'epic' ? '本周没有' : '无任务') : '未到轮次'
   } else if (last && !last.ok) {
     checkMark = '<span class="cmark bad" aria-hidden="true">✗</span>'
     checkText = '上次失败'
@@ -143,7 +147,8 @@ function cardHTML(p, { dragging = false } = {}) {
     checkText = '未签'
   }
 
-  const streakText = st.streak ? `连续 ${st.streak} 天` : ''
+  // Epic 是按周领游戏，「连续天数」没意义
+  const streakText = st.streak && p.id !== 'epic' ? `连续 ${st.streak} 天` : ''
   return `<div class="icard${p.id === CURRENT ? ' on' : ''}${dragging ? ' dragging' : ''}"
       data-id="${esc(p.id)}" draggable="true" style="--brand:${esc(p.color)}"
       role="button" tabindex="0"
@@ -273,6 +278,7 @@ function makeCollapsible(box) {
   const cards = [...box.querySelectorAll('section.card')]
   cards.forEach((card, idx) => {
     if (idx === 0) return  // 概览卡不动
+    if (card.dataset.static === '1') return  // 主角卡（Epic 免费游戏列表）一直展开
     const head = card.querySelector('.card-head')
     if (!head || head.dataset.collapsible === '1') return
     head.dataset.collapsible = '1'
@@ -353,16 +359,18 @@ function renderDetail() {
     ? `${new Date(last.at).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })} · ${last.message || last.outcome}`
     : ''
 
-  const canLogin = ['minimax', 'codearts', 'buddy', 'xiaohuanxiong', 'teleagent', 'officeace'].includes(p.id)
+  const canLogin = ['minimax', 'codearts', 'buddy', 'xiaohuanxiong', 'teleagent', 'officeace', 'epic'].includes(p.id)
   // 浏览器授权式登录（没有设备码，弹窗里只显示「等待浏览器授权」）
   const browserLogin = p.id === 'codearts' || p.id === 'buddy' || p.id === 'officeace' || WINDOW_LOGIN_IDS.includes(p.id)
   // 支持手动配置凭据的服务
   const canManual = ['lingxi', 'dumate', 'astudio', 'trae', 'codearts', 'xiaohuanxiong', 'teleagent'].includes(p.id)
   // 只能登录、不能手填凭据，但也有多个账号要列出来（可删）
-  const listOnly = p.id === 'officeace'
+  const listOnly = p.id === 'officeace' || p.id === 'epic'
   const isDoubao = p.id === 'doubao'
   const isBuddy = p.id === 'buddy'
   const isQoder = p.id === 'qoder'
+  // Epic 免费游戏：不签到、不攒分，主角是「本周免费游戏」列表
+  const isEpic = p.id === 'epic'
   const manualHint = {
     lingxi: 'wps_sid 的值',
     dumate: '完整 Cookie 串（含 bce-user-info）',
@@ -378,35 +386,47 @@ function renderDetail() {
       <div class="card-head">
         <h2>${esc(p.name)}</h2>
         <div class="head-actions">
-          ${canLogin && (!account.loggedIn || expiredNow || p.id === 'buddy' || WINDOW_LOGIN_IDS.includes(p.id)) ? '<button class="btn tiny" id="btn-login">登录</button>' : ''}
+          ${canLogin && (!account.loggedIn || expiredNow || p.id === 'buddy' || p.id === 'epic' || WINDOW_LOGIN_IDS.includes(p.id)) ? `<button class="btn tiny" id="btn-login">${p.id === 'epic' && account.linked ? '再加一个账号' : '登录'}</button>` : ''}
           ${canManual ? '<button class="btn tiny" id="btn-cred">配置凭据</button>' : ''}
           ${isQoder ? '<button class="btn tiny" id="btn-qoder">配置令牌</button>' : ''}
           ${isDoubao ? '<button class="btn tiny" id="btn-doubao">配置 Cookie</button>' : ''}
           ${isBuddy ? '<button class="btn tiny" id="btn-buddy">手动粘贴</button>' : ''}
-          <button class="btn tiny primary" id="btn-checkin">立刻签到</button>
+          <button class="btn tiny primary" id="btn-checkin">${isEpic ? '检查一遍' : '立刻签到'}</button>
         </div>
       </div>
       <div class="row"><span class="label">登录状态</span>
         <span class="value ${account.loggedIn && !expiredNow ? 'ok' : 'bad'}">${esc(accountValue)}</span></div>
-      <div class="row"><span class="label">自动签到</span>
+      <div class="row"><span class="label">${isEpic ? '自动检查' : '自动签到'}</span>
         <span class="value ${p.config && p.config.enabled ? '' : 'warn'}">${
           p.config && p.config.enabled
             ? `每天 ${esc(p.config.time)}${p.timeZoneMode === 'fixed' ? `（${esc(p.timeZone)}）` : ''}${p.config.catchUp ? ' · 可补签' : ''}`
             : '已关闭'
         }</span></div>
-      <div class="row"><span class="label">连续签到</span>
-        <span class="value">${st.streak ? `${st.streak} 天` : '—'}</span></div>
-      <div class="row"><span class="label">累计${esc(p.unit)}</span>
+      ${isEpic ? '' : `<div class="row"><span class="label">连续签到</span>
+        <span class="value">${st.streak ? `${st.streak} 天` : '—'}</span></div>`}
+      ${isEpic ? '' : `<div class="row"><span class="label">累计${esc(p.unit)}</span>
         <span class="value">${(() => {
           const cached = PANELS.get(p.id)
           const accountTotal = cached && (cached.accountCredits ?? cached.totalClaimedCredits ?? cached.totalPoints)
           const shown = accountTotal || st.totalPoints
           return shown ? `${shown}` : '—'
-        })()}</span></div>
+        })()}</span></div>`}
       ${lastText ? `<div class="row"><span class="label">最近一次</span>
         <span class="value ${last.ok ? 'ok' : 'bad'}">${esc(lastText)}</span></div>` : ''}
       ${accountRows(st.accounts)}
     </section>
+
+    ${isEpic ? `
+    <section class="card" data-static="1">
+      <div class="card-head">
+        <h2 id="week-title">本周免费游戏</h2>
+        <button class="btn tiny" id="btn-refresh">刷新</button>
+      </div>
+      <div id="week" class="epic-games"><span class="muted">读取中…</span></div>
+      <div id="week-note" class="note hidden"></div>
+      <p class="hint">「去领取」会在你自己的浏览器里打开 Epic 的下单页（那边登录着就直接是 0 元下单，没登录会先让你登一次，之后浏览器会一直记着）。领完回来点「我领好了」，这周就算领过了。</p>
+    </section>
+    ` : ''}
 
     ${isQoder ? `
     <section class="card" id="qoder-card">
@@ -504,7 +524,9 @@ function renderDetail() {
         <span class="hint" id="cred-status"></span>
       </div>
       <div id="cred-list" class="field"></div>
-      ${listOnly ? `<p class="hint">每点一次上面的「登录」就加一个账号（同一个华为云项目再登录是更新那个账号）。每个账号各签各的，互不影响。</p>
+      ${listOnly ? `<p class="hint">${isEpic
+        ? '点上面的「登录」用设备码登录 Epic（和电视、主机上登录一样），一次登录长期有效，之后每天自动查游戏库看领没领。插件只保存 Epic 发的设备凭据，不碰密码；改密码或在 Epic 账号设置里撤销后需要重新登录。删除只删本机记录。'
+        : '每点一次上面的「登录」就加一个账号（同一个华为云项目再登录是更新那个账号）。每个账号各签各的，互不影响。'}</p>
       <div class="actions"><button class="btn" id="btn-cred-clear">清空全部</button><span id="cred-msg" class="hint"></span></div>` : `
       <div class="field">
         <label for="cred-value">${esc(manualHint)}</label>
@@ -522,25 +544,25 @@ function renderDetail() {
     </section>
     ` : ''}
 
-    <section class="card">
+    ${isEpic ? '' : `<section class="card">
       <div class="card-head">
         <h2 id="week-title">本周签到表</h2>
         <button class="btn tiny" id="btn-refresh">刷新</button>
       </div>
       <div id="week" class="week"><span class="muted">读取中…</span></div>
       <div id="week-note" class="note hidden"></div>
-    </section>
+    </section>`}
 
     <section class="card">
       <div class="card-head"><h2>设置</h2></div>
       <div class="field">
         <label class="switch">
           <input type="checkbox" id="p-enabled" ${p.config && p.config.enabled ? 'checked' : ''}>
-          <span>每天自动签到</span>
+          <span>${isEpic ? '每天自动看一眼有没有新的免费游戏' : '每天自动签到'}</span>
         </label>
       </div>
       <div class="field">
-        <label for="p-time">签到时间</label>
+        <label for="p-time">${isEpic ? '检查时间' : '签到时间'}</label>
         <input type="time" id="p-time" step="60" value="${esc(p.config ? p.config.time : '09:00')}">
         <span class="hint">${p.timeZoneMode === 'fixed' ? `按 ${esc(p.timeZone)} 算日期` : '按本机时区'}</span>
       </div>
@@ -966,7 +988,81 @@ async function clearCredential(id) {
   }
 }
 
+/** Epic 免费游戏列表：每款一行，没领的给「去领取 ↗」+「我领好了」 */
+function renderEpic(panel) {
+  const box = $('#week')
+  if (!box) return
+  const { current = [], upcoming = [], linked = false } = panel.epic || {}
+  const row = (g) => `<div class="egame${g.claimed ? ' done' : ''}">
+      ${g.image ? `<img class="eimg" src="${esc(g.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '<div class="eimg"></div>'}
+      <div class="einfo">
+        <div class="etitle">${esc(g.title)}</div>
+        <div class="emeta">${g.originalPrice ? `原价 ${esc(g.originalPrice)} · ` : ''}免费到 ${esc(g.endText)}</div>
+        ${g.ownedBy && g.ownedBy.length && g.missingFor && g.missingFor.length
+          ? `<div class="emeta">已入库：${esc(g.ownedBy.join('、'))}；还没领：${esc(g.missingFor.join('、'))}</div>` : ''}
+        <div class="eacts">
+          ${g.inLibrary
+            ? '<span class="eok">✓ 已入库</span>'
+            : g.claimed
+              ? `<span class="eok">✓ 已领（手动标记）</span><button class="btn tiny" data-epic-unmark="${esc(g.offerId)}">撤销</button>`
+              : `<a class="btn tiny primary" data-epic-claim="1" href="${esc(g.claimUrl)}" target="_blank" rel="noreferrer">去领取 ↗</a>
+                 <button class="btn tiny" data-epic-mark="${esc(g.offerId)}" title="${linked ? '游戏库里还没查到；确实领了就点这个' : ''}">我领好了</button>`}
+          <a class="link" href="${esc(g.pageUrl)}" target="_blank" rel="noreferrer">商店页</a>
+        </div>
+      </div>
+    </div>`
+  box.innerHTML = (current.length ? current.map(row).join('') : '<span class="muted">这会儿没有免费游戏，等下一轮</span>')
+    + (upcoming.length
+      ? `<div class="eup"><div class="eup-head">下一轮预告</div>${upcoming.map(g => `<div class="eup-row">
+          <a class="link" href="${esc(g.pageUrl)}" target="_blank" rel="noreferrer">${esc(g.title)}</a>
+          <span class="hint">${esc(g.startText)} 开始</span></div>`).join('')}</div>`
+      : '')
+  // 点了「去领取」：等你从浏览器切回来，自动再查一次游戏库（登录了才有用）
+  for (const el of box.querySelectorAll('[data-epic-claim]')) el.addEventListener('click', () => { EPIC_RECHECK = linked })
+  for (const el of box.querySelectorAll('[data-epic-mark]')) el.onclick = () => markEpic(el.dataset.epicMark, true, el)
+  for (const el of box.querySelectorAll('[data-epic-unmark]')) el.onclick = () => markEpic(el.dataset.epicUnmark, false, el)
+  const note = $('#week-note')
+  if (note) {
+    note.textContent = panel.noteText || ''
+    note.classList.toggle('hidden', !panel.noteText)
+  }
+}
+
+let EPIC_RECHECK = false
+window.addEventListener('focus', () => {
+  if (!EPIC_RECHECK || CURRENT !== 'epic') return
+  EPIC_RECHECK = false
+  // 稍等一下：Epic 下单完成到游戏库里出现有几秒延迟
+  setTimeout(() => { void checkin('epic') }, 3000)
+})
+
+async function markEpic(offerId, claimed, btn) {
+  if (btn) btn.disabled = true
+  try {
+    const r = await api('/epic', { method: 'POST', body: { offerId, claimed } })
+    if (!r.ok) {
+      banner(r.message || '没记上', 'bad')
+      return
+    }
+    if (r.panel) {
+      PANELS.set('epic', r.panel)
+      if (CURRENT === 'epic') renderWeek(r.panel)
+    }
+    // 「本周全领了」要落到记账里，卡片才会变成「本周已领」
+    const all = r.panel && r.panel.epic && r.panel.epic.current
+    if (claimed && all && all.length && all.every(g => g.claimed)) {
+      await api('/checkin', { method: 'POST', body: { id: 'epic' } }).catch(() => null)
+    }
+    await refresh({ withPanels: false })
+  } catch (error) {
+    banner(`没记上：${error.message}`, 'bad')
+  } finally {
+    if (btn) btn.disabled = false
+  }
+}
+
 function renderWeek(panel) {
+  if (panel && panel.epic) return renderEpic(panel)
   const box = $('#week')
   if (!box) return
   if (!panel || !Array.isArray(panel.days) || !panel.days.length) {
@@ -1128,15 +1224,19 @@ function select(id) {
 
 async function checkin(id) {
   const btn = $('#btn-checkin')
-  if (btn) { btn.disabled = true; btn.textContent = '签到中…' }
+  const idleLabel = id === 'epic' ? '检查一遍' : '立刻签到'
+  if (btn) { btn.disabled = true; btn.textContent = id === 'epic' ? '检查中…' : '签到中…' }
   hideBanner()
   try {
     const r = await api('/checkin', { method: 'POST', body: { id } })
     if (r.ok) {
-      banner(r.result.message || '签到完成', r.result.outcome === 'claimed' ? 'ok' : 'info')
+      const kind = r.result.outcome === 'claimed' ? 'ok' : r.result.outcome === 'to_claim' ? 'warn' : 'info'
+      banner(r.result.message || '签到完成', kind)
       if (r.result.panel) {
         PANELS.set(id, r.result.panel)
         if (id === CURRENT) renderWeek(r.result.panel)
+      } else if (id === 'epic') {
+        void loadPanel(id, { force: true })
       }
     } else {
       banner(r.message || '签到失败', 'bad')
@@ -1155,7 +1255,7 @@ async function checkin(id) {
   } catch (error) {
     banner(`签到请求失败：${error.message}`, 'bad')
   } finally {
-    if (btn) { btn.disabled = false; btn.textContent = '立刻签到' }
+    if (btn) { btn.disabled = false; btn.textContent = idleLabel }
   }
 }
 
@@ -1244,7 +1344,9 @@ async function startLogin(id, opts = {}) {
         $('#login-status').textContent = '等待浏览器授权…'
       }
     } else {
-      $('#login-hint').textContent = '在浏览器里打开下面的地址，输入设备码确认一次即可（和 App 里登录是同一个流程）。'
+      $('#login-hint').textContent = id === 'epic'
+        ? '在浏览器里打开下面的地址，登录 Epic 并确认设备码。一次登录长期有效，以后自动查游戏库。'
+        : '在浏览器里打开下面的地址，输入设备码确认一次即可（和 App 里登录是同一个流程）。'
       $('#login-status').textContent = `等待确认…（${Math.round(info.expiresInSec / 60)} 分钟内有效）`
     }
 
@@ -1317,7 +1419,8 @@ async function startLogin(id, opts = {}) {
         if (r.ok) {
           clearInterval(loginPoll)
           $('#login').classList.add('hidden')
-          banner('登录成功', 'ok')
+          banner(r.account ? `登录成功（${r.account}）` : '登录成功', 'ok')
+          PANELS.delete(id)
           await refresh()
         } else if (r.code !== 'OAUTH_ABORTED') {
           $('#login-status').textContent = r.message || '等待确认…'

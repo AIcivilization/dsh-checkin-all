@@ -3,7 +3,7 @@
 //
 //   dsh-checkin-all status              所有服务：登录状态 + 本周签到表 + 连续天数
 //   dsh-checkin-all checkin [服务]      立刻签到（--dry 只看不领）；不指定服务就全签
-//   dsh-checkin-all login [服务]        登录（minimax 设备码 / codearts、buddy 浏览器授权 / xiaohuanxiong、teleagent 弹窗口自登）
+//   dsh-checkin-all login [服务]        登录（minimax、epic 设备码 / codearts、buddy 浏览器授权 / xiaohuanxiong、teleagent 弹窗口自登）
 //   dsh-checkin-all time 08:30          改自动签到时间
 //   dsh-checkin-all on | off            开 / 关自动签到
 //   dsh-checkin-all cron                给系统 crontab 用的静默签到
@@ -262,7 +262,7 @@ async function main() {
   console.log(`用法：
   dsh-checkin-all status              所有服务：登录状态 + 本周签到表
   dsh-checkin-all checkin [服务]      立刻签到（--dry 只看不领）
-  dsh-checkin-all login [服务]        登录（minimax 设备码 / codearts、buddy 浏览器授权 / xiaohuanxiong、teleagent 弹窗口自登）
+  dsh-checkin-all login [服务]        登录（minimax、epic 设备码 / codearts、buddy 浏览器授权 / xiaohuanxiong、teleagent 弹窗口自登）
   dsh-checkin-all set <服务> <值>     手动配置凭据（lingxi/dumate/astudio/trae/codearts/buddy/xiaohuanxiong/teleagent）
   dsh-checkin-all unset <服务>        删除某个服务的手动凭据
   dsh-checkin-all time 08:30          改自动签到时间
