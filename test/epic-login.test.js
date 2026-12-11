@@ -338,3 +338,45 @@ test('「再加一个账号」登到的还是原来那个号：不重复加，�
   assert.equal(again.account, '玩家一号')
   assert.equal((await listAccounts('epic', env)).length, 1)
 }))
+
+test('VPS 被 Epic 拦（403 + 一页 HTML）：报看得懂的话，不是一坨 HTML', async () => {
+  const fetchImpl = async () => ({ ok: false, status: 403, text: async () => '<html><head><title>403 Forbidden</title></head><body><center><h1>403 Forbidden</h1></center></body></html>' })
+  await assert.rejects(startDeviceLogin({ fetchImpl }), (error) => {
+    assert.equal(error.code, 'EPIC_BLOCKED')
+    assert.match(error.message, /VPS/)
+    assert.doesNotMatch(error.message, /<html>/)
+    return true
+  })
+})
+
+test('加第二个号：用干净窗口打开确认页，登录完自动关', () => withHome(async (env) => {
+  const opened = []
+  let closed = 0
+  const openWindow = async (url) => { opened.push(url); return { close: async () => { closed += 1 } } }
+  const fake = fakeEpic({ pendingPolls: 0, promo: PROMO })
+  const p = createEpicProvider({ env, fetchImpl: fake.fetchImpl, now: () => NOW, openWindow })
+
+  const plain = await p.loginStart()
+  assert.equal(plain.cleanWindow, false, '第一次登录不开窗口，用平时的浏览器')
+  assert.equal(opened.length, 0)
+  p.cancelLogin()
+
+  const info = await p.loginStart({ clean: true })
+  assert.equal(info.cleanWindow, true)
+  assert.deepEqual(opened, ['https://www.epicgames.com/activate?userCode=ABCD1234'])
+  let r
+  for (let i = 0; i < 20 && !(r && r.ok); i += 1) r = await p.loginWait({ timeoutMs: 200 })
+  assert.equal(r.ok, true)
+  assert.equal(closed, 1, '登录完关窗口')
+}))
+
+test('开不了干净窗口（没装 Chrome）：照样能登录，告诉面板原因', () => withHome(async (env) => {
+  const openWindow = async () => { throw new Error('这台机器上没找到 Chrome / Edge') }
+  const fake = fakeEpic({ pendingPolls: 0, promo: PROMO })
+  const p = createEpicProvider({ env, fetchImpl: fake.fetchImpl, now: () => NOW, openWindow })
+  const info = await p.loginStart({ clean: true })
+  assert.equal(info.cleanWindow, false)
+  assert.match(info.windowError, /没找到 Chrome/)
+  assert.equal(info.userCode, 'ABCD1234')
+  p.cancelLogin()
+}))

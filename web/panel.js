@@ -1526,7 +1526,9 @@ async function startLogin(id, opts = {}) {
   try {
     // WorkBuddy 要带 region（国内版 / 国际版）
     const region = id === 'buddy' ? (($('#buddy-region') && $('#buddy-region').value) || 'cn') : undefined
-    const qs = region ? `&region=${encodeURIComponent(region)}` : ''
+    // Epic 已经登录过一个号：这次是加第二个号，让插件开一个不带旧登录的干净窗口
+    const epicAdding = id === 'epic' && Boolean(providerOf('epic') && providerOf('epic').account && providerOf('epic').account.linked)
+    const qs = (region ? `&region=${encodeURIComponent(region)}` : '') + (epicAdding ? '&clean=1' : '')
     const info = await api(`/login/start?id=${encodeURIComponent(id)}${qs}`, { method: 'POST' })
     if (!info.ok) {
       banner(info.message || '申请登录码失败', 'bad')
@@ -1564,13 +1566,14 @@ async function startLogin(id, opts = {}) {
         $('#login-status').textContent = '等待浏览器授权…'
       }
     } else {
-      const epicAdding = id === 'epic' && Boolean(providerOf('epic') && providerOf('epic').account && providerOf('epic').account.linked)
       $('#login-hint').textContent = id !== 'epic'
         ? '在浏览器里打开下面的地址，输入设备码确认一次即可（和 App 里登录是同一个流程）。'
-        : epicAdding
-          // 网页会直接用浏览器里已经登录的那个 Epic 号确认：加别的号得先换掉它
-          ? '要加的是另一个 Epic 账号：先在浏览器里退出 Epic，或者用无痕（隐私）窗口打开下面的地址，再用那个账号登录并确认设备码。直接打开的话，网页会用浏览器里已登录的那个号确认，等于重登一遍原来的号。'
-          : '在浏览器里打开下面的地址，登录 Epic 并确认设备码。一次登录长期有效，以后自动查游戏库。'
+        : !epicAdding
+          ? '在浏览器里打开下面的地址，登录 Epic 并确认设备码。一次登录长期有效，以后自动查游戏库。'
+          : info.cleanWindow
+            // 干净窗口里没有任何 Epic 登录：用户在里面登要加的号，确认完窗口自动关
+            ? '已经打开了一个干净的浏览器窗口（里面没有你已登录的 Epic 号）。在那个窗口里登录要加的账号（比如美区号），确认设备码，完成后窗口会自动关掉。不要点下面的链接：它会在你平时的浏览器里打开，那里登录的是老号。'
+            : `${info.windowError ? `${info.windowError}。` : ''}要加的是另一个 Epic 账号：用无痕（隐私）窗口打开下面的地址，登录那个号再确认。直接在平时的浏览器里打开，确认的会是那里已登录的老号。`
       $('#login-status').textContent = `等待确认…（${Math.round(info.expiresInSec / 60)} 分钟内有效）`
     }
 
