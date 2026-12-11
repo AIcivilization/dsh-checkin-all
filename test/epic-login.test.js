@@ -291,8 +291,8 @@ test('不同地区的几个账号：各按各的地区判断，锁区的号不�
   assert.deepEqual(locked.missingFor, ['美区号'], '只等能领的那个号')
   assert.equal(panel.today.points, 2)
   assert.deepEqual(offer1.perAccount, [
-    { name: '美区号', region: '美区', state: 'owned' },
-    { name: '国区号', region: '国区', state: 'missing' },
+    { accountId: 'us1', name: '美区号', region: '美区', state: 'owned' },
+    { accountId: 'cn1', name: '国区号', region: '国区', state: 'missing' },
   ])
   assert.deepEqual(locked.perAccount.map(a => a.state), ['missing', 'locked'])
   // 提醒里写明是哪个号还没领
@@ -349,10 +349,11 @@ test('VPS 被 Epic 拦（403 + 一页 HTML）：报看得懂的话，不是一�
   })
 })
 
-test('加第二个号：用干净窗口打开确认页，登录完自动关', () => withHome(async (env) => {
+test('加第二个号：用干净窗口打开确认页，登录完留给这个号当专用窗口', () => withHome(async (env) => {
   const opened = []
   let closed = 0
-  const openWindow = async (url) => { opened.push(url); return { close: async () => { closed += 1 } } }
+  const kept = []
+  const openWindow = async (url) => { opened.push(url); return { close: async () => { closed += 1 }, keepFor: async (id) => { kept.push(id) } } }
   const fake = fakeEpic({ pendingPolls: 0, promo: PROMO })
   const p = createEpicProvider({ env, fetchImpl: fake.fetchImpl, now: () => NOW, openWindow })
 
@@ -367,7 +368,8 @@ test('加第二个号：用干净窗口打开确认页，登录完自动关', ()
   let r
   for (let i = 0; i < 20 && !(r && r.ok); i += 1) r = await p.loginWait({ timeoutMs: 200 })
   assert.equal(r.ok, true)
-  assert.equal(closed, 1, '登录完关窗口')
+  assert.deepEqual(kept, ['acc1'], '登录成功：窗口留给这个号')
+  assert.equal(closed, 0, '留下了就不删')
 }))
 
 test('开不了干净窗口（没装 Chrome）：照样能登录，告诉面板原因', () => withHome(async (env) => {
@@ -379,4 +381,32 @@ test('开不了干净窗口（没装 Chrome）：照样能登录，告诉面板�
   assert.match(info.windowError, /没找到 Chrome/)
   assert.equal(info.userCode, 'ABCD1234')
   p.cancelLogin()
+}))
+
+test('用某个号的专用窗口领：只认列表里的游戏和插件里的号，地址插件自己拼', () => withHome(async (env) => {
+  await addAccount('epic', { accountId: 'us1', deviceId: 'd', secret: 's', client: 'android', name: '美区号' }, env)
+  const opened = []
+  const openAccount = async (accountId, url) => { opened.push([accountId, url]); return { firstTime: opened.length === 1 } }
+  const fake = twoRegionEpic()
+  const p = createEpicProvider({ env, fetchImpl: fake.fetchImpl, now: () => NOW, openAccount })
+  await p.panel()
+  const r = await p.openClaim('locked', 'us1')
+  assert.equal(r.ok, true)
+  assert.equal(r.firstTime, true, '第一次用：要先在窗口里登录')
+  assert.deepEqual(opened, [['us1', 'https://store.epicgames.com/purchase?offers=1-ns-locked-locked']])
+  assert.equal((await p.openClaim('locked', 'us1')).firstTime, false)
+  await assert.rejects(p.openClaim('nope', 'us1'), { code: 'EPIC_UNKNOWN_GAME' })
+  await assert.rejects(p.openClaim('locked', 'ghost'), { code: 'EPIC_UNKNOWN_ACCOUNT' })
+}))
+
+test('号删掉了：它的专用窗口 profile 下次读列表时清掉；正在加号的 pending 不动', () => withHome(async (env) => {
+  const { accountProfileDir, epicBrowserDir } = await import('../lib/providers/epic.js')
+  const { mkdir: mk, readdir: rd } = await import('node:fs/promises')
+  await addAccount('epic', { accountId: 'us1', deviceId: 'd', secret: 's', client: 'android', name: '美区号' }, env)
+  await mk(accountProfileDir('us1', env), { recursive: true })
+  await mk(accountProfileDir('gone', env), { recursive: true })
+  await mk(join(epicBrowserDir(env), 'pending-abcd'), { recursive: true })
+  const p = createEpicProvider({ env, fetchImpl: twoRegionEpic().fetchImpl, now: () => Date.now() })
+  await p.panel()
+  assert.deepEqual((await rd(epicBrowserDir(env))).sort(), ['pending-abcd', 'us1'])
 }))

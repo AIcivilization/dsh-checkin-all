@@ -1083,23 +1083,35 @@ function epicAccountRowsHTML(g) {
     if (a.state === 'owned') return `<div class="eacc owned">${who}<span class="eacc-state">✓ 已入库</span></div>`
     if (a.state === 'locked') return `<div class="eacc locked">${who}<span class="eacc-state">领不了（${esc(a.region)}没有这款）</span></div>`
     return `<div class="eacc missing">${who}<span class="eacc-state">待领取</span>
-      <button class="btn tiny" data-epic-copy="${esc(g.claimUrl)}" title="复制后粘到这个号所在的浏览器（另一个 Chrome 用户或无痕窗口）里打开">复制领取链接</button></div>`
+      <button class="btn tiny" data-epic-open="${esc(g.offerId)}" data-account="${esc(a.accountId)}" data-url="${esc(g.claimUrl)}"
+        title="在插件给这个号开的专用浏览器窗口里打开结账页（第一次要在窗口里登录一下 Epic）">用这个号领 ↗</button></div>`
   }).join('')
   return rows ? `<div class="eaccs">${rows}</div>` : ''
 }
 
 function wireEpicRows(box, linked) {
-  for (const el of box.querySelectorAll('[data-epic-copy]')) {
+  for (const el of box.querySelectorAll('[data-epic-open]')) {
     el.onclick = async () => {
-      const url = el.dataset.epicCopy
+      el.disabled = true
       try {
-        await navigator.clipboard.writeText(url)
-        el.textContent = '已复制，去那个号的浏览器里打开'
-      } catch {
-        window.prompt('复制这个链接，到那个号的浏览器里打开：', url)
+        const r = await api('/epic/open', { method: 'POST', body: { offerId: el.dataset.epicOpen, accountId: el.dataset.account } })
+        if (r.ok) {
+          EPIC_RECHECK = true
+          el.textContent = '已在专用窗口打开'
+          banner(r.firstTime
+            ? `第一次用「${r.account}」的专用窗口：先在窗口右上角登录这个号，再点「添加到库」。以后这个窗口会一直登录着`
+            : `已在「${r.account}」的专用窗口打开结账页：点「添加到库」，领完切回这里会自动查游戏库`, 'info')
+        } else if (r.code === 'EPIC_NO_BROWSER') {
+          // DSH 跑在服务器上 / 没装 Chrome：退回让你自己复制链接
+          window.prompt(`${r.message}。复制这个链接，到登录着这个号的浏览器（另一个 Chrome 用户或无痕窗口）里打开：`, el.dataset.url)
+        } else {
+          banner(r.message || '打不开', 'bad')
+        }
+      } catch (error) {
+        banner(`打不开：${error.message}`, 'bad')
+      } finally {
+        setTimeout(() => { el.disabled = false; el.textContent = '用这个号领 ↗' }, 2500)
       }
-      EPIC_RECHECK = linked
-      setTimeout(() => { el.textContent = '复制领取链接' }, 2500)
     }
   }
   // 点了「去领取」：等你从浏览器切回来，自动再查一次游戏库（登录了才有用）
@@ -1572,7 +1584,7 @@ async function startLogin(id, opts = {}) {
           ? '在浏览器里打开下面的地址，登录 Epic 并确认设备码。一次登录长期有效，以后自动查游戏库。'
           : info.cleanWindow
             // 干净窗口里没有任何 Epic 登录：用户在里面登要加的号，确认完窗口自动关
-            ? '已经打开了一个干净的浏览器窗口（里面没有你已登录的 Epic 号）。在那个窗口里登录要加的账号（比如美区号），确认设备码，完成后窗口会自动关掉。不要点下面的链接：它会在你平时的浏览器里打开，那里登录的是老号。'
+            ? '已经打开了一个干净的浏览器窗口（里面没有你已登录的 Epic 号）。在那个窗口里登录要加的账号（比如美区号），确认设备码，完成后窗口会自动关掉。这个窗口会留给这个号当专用窗口，以后点它的「用这个号领」就在里面打开，不用再登录。不要点下面的链接：它会在你平时的浏览器里打开，那里登录的是老号。'
             : `${info.windowError ? `${info.windowError}。` : ''}要加的是另一个 Epic 账号：用无痕（隐私）窗口打开下面的地址，登录那个号再确认。直接在平时的浏览器里打开，确认的会是那里已登录的老号。`
       $('#login-status').textContent = `等待确认…（${Math.round(info.expiresInSec / 60)} 分钟内有效）`
     }
