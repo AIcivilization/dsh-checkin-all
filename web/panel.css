@@ -501,3 +501,9 @@ body.cards-only .foot { padding-bottom: 12px; }
 .eweek-game { display: flex; align-items: center; gap: 6px; font-size: 12px; padding: 1px 0 1px 2px; }
 .eweek-game .mark { width: 12px; color: var(--t3); text-align: center; }
 .eweek-game.done .mark { color: var(--ok); }
+
+/* 下一轮的游戏：带图，但淡一点、领不了 */
+.egame.soon { border-style: dashed; }
+.egame.soon .eimg { opacity: .85; }
+.esoon { font-size: 11px; color: var(--t3); }
+.epic-games > .eup-head, #week > .eup-head { margin-bottom: 6px; }

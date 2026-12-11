@@ -226,3 +226,14 @@ test('每周送了啥、领没领会记下来，换周后还在', () => withHome
   assert.deepEqual(panel.epic.history.map(w => w.games.map(g => g.title)), [['Next Week Game'], ['Strange Antiquities']])
   assert.equal(panel.epic.history[1].claimed, 1)
 }))
+
+test('神秘游戏揭晓前原价是 0：不显示原价', () => {
+  const el = {
+    title: 'Mystery Game 2', namespace: 'ns', id: 'm2', keyImages: [],
+    price: { totalPrice: { originalPrice: 0, discountPrice: 0, fmtPrice: { originalPrice: '0' } } },
+    promotions: { promotionalOffers: [], upcomingPromotionalOffers: [{ promotionalOffers: [{ startDate: '2026-12-17T16:00:00.000Z', endDate: '2026-12-18T16:00:00.000Z', discountSetting: { discountPercentage: 0 } }] }] },
+  }
+  const { upcoming } = parseFreeGames({ data: { Catalog: { searchStore: { elements: [el] } } } }, Date.parse('2026-12-10T17:00:00Z'))
+  assert.equal(upcoming.length, 1)
+  assert.equal(upcoming[0].originalPrice, '')
+})

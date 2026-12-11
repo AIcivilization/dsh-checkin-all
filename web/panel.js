@@ -1028,6 +1028,25 @@ function epicRowHTML(g, linked) {
     </div>`
 }
 
+/** 下一轮的游戏：也带封面，只是还领不了 */
+function epicSoonHTML(g) {
+  return `<div class="egame soon">
+      ${g.image ? `<img class="eimg" src="${esc(g.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '<div class="eimg"></div>'}
+      <div class="einfo">
+        <div class="etitle">${esc(g.title)}</div>
+        <div class="emeta">${g.originalPrice ? `原价 ${esc(g.originalPrice)} · ` : ''}${esc(g.startText)} 开始，免费到 ${esc(g.endText)}</div>
+        <div class="eacts"><span class="esoon">还没开始</span><a class="link" href="${esc(g.pageUrl)}" target="_blank" rel="noreferrer">商店页</a></div>
+      </div>
+    </div>`
+}
+
+/** 本周的游戏；这周没有就把下一轮的带图列出来 */
+function epicListHTML(current, upcoming, linked) {
+  if (current.length) return current.map(g => epicRowHTML(g, linked)).join('')
+  if (upcoming.length) return `<div class="eup-head">这会儿没有免费游戏，下一轮：</div>${upcoming.map(epicSoonHTML).join('')}`
+  return '<span class="muted">这会儿没有免费游戏，等下一轮</span>'
+}
+
 function wireEpicRows(box, linked) {
   // 点了「去领取」：等你从浏览器切回来，自动再查一次游戏库（登录了才有用）
   for (const el of box.querySelectorAll('[data-epic-claim]')) el.addEventListener('click', () => { EPIC_RECHECK = linked })
@@ -1121,9 +1140,9 @@ function renderEpicHome() {
       </div>
     </div>
     <div class="epic-games ehome-body">${games
-      ? (games.length ? games.map(g => epicRowHTML(g, linked)).join('') : '<span class="muted">这会儿没有免费游戏，等下一轮</span>')
+      ? epicListHTML(games, upcoming || [], linked)
       : `<span class="muted">${esc(EPIC_HOME_ERROR || '读取中…')}</span>`}</div>
-    ${upcoming && upcoming.length ? `<div class="eup ehome-body">下一轮：${upcoming.map(g => `<a class="link" href="${esc(g.pageUrl)}" target="_blank" rel="noreferrer">${esc(g.title)}</a>（${esc(g.startText)} 开始）`).join('、')}</div>` : ''}`
+    ${games && games.length && upcoming && upcoming.length ? `<div class="eup ehome-body">下一轮：${upcoming.map(g => `<a class="link" href="${esc(g.pageUrl)}" target="_blank" rel="noreferrer">${esc(g.title)}</a>（${esc(g.startText)} 开始）`).join('、')}</div>` : ''}`
   wireEpicRows(box, linked)
   $('#ehome-more').onclick = () => select('epic')
   const toggle = $('#ehome-toggle')
@@ -1142,8 +1161,8 @@ function renderEpic(panel) {
   const box = $('#week')
   if (!box) return
   const { current = [], upcoming = [], linked = false } = panel.epic || {}
-  box.innerHTML = (current.length ? current.map(g => epicRowHTML(g, linked)).join('') : '<span class="muted">这会儿没有免费游戏，等下一轮</span>')
-    + (upcoming.length
+  box.innerHTML = epicListHTML(current, upcoming, linked)
+    + (current.length && upcoming.length
       ? `<div class="eup"><div class="eup-head">下一轮预告</div>${upcoming.map(g => `<div class="eup-row">
           <a class="link" href="${esc(g.pageUrl)}" target="_blank" rel="noreferrer">${esc(g.title)}</a>
           <span class="hint">${esc(g.startText)} 开始</span></div>`).join('')}</div>`
