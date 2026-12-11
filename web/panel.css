@@ -507,3 +507,13 @@ body.cards-only .foot { padding-bottom: 12px; }
 .egame.soon .eimg { opacity: .85; }
 .esoon { font-size: 11px; color: var(--t3); }
 .epic-games > .eup-head, #week > .eup-head { margin-bottom: 6px; }
+
+/* 锁区提示、假日神秘游戏 */
+.elock { font-size: 11px; color: var(--warn, #e0a03a); margin-top: 2px; line-height: 1.45; }
+.echip.holiday { background: rgba(220, 70, 90, .16); color: #f07a8a; }
+.eevent {
+  font-size: 12px; padding: 6px 10px; margin-bottom: 8px; border-radius: 8px;
+  background: linear-gradient(90deg, rgba(220, 70, 90, .14), rgba(60, 170, 110, .12));
+  border: 1px solid rgba(220, 70, 90, .3);
+}
+.egame.mystery .etitle .echip { margin-left: 6px; vertical-align: 1px; }

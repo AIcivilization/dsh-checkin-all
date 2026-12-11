@@ -59,7 +59,11 @@ function fakeEpic({ pendingPolls = 2, owned = [], deadSecret = false, promo = nu
       deviceAuthClient = auth.replace(/^bearer /, '').replace(/-user$/, '')
       return reply(200, { deviceId: 'dev1', accountId: 'acc1', secret: 'sec1' })
     }
-    if (u.pathname.endsWith('/account/acc1/entitlements')) {
+    if (u.pathname.endsWith('/public/account/acc1')) {
+      assert.equal(auth, 'bearer launcher')
+      return reply(200, { id: 'acc1', displayName: '玩家一号', country: 'us' })
+    }
+        if (u.pathname.endsWith('/account/acc1/entitlements')) {
       assert.equal(auth, 'bearer launcher')
       const start = Number(u.searchParams.get('start'))
       const count = Number(u.searchParams.get('count'))
@@ -195,6 +199,8 @@ test('库里没有 → 待领取，并说清是哪个账号没领', () => withHo
   const panel = await p.panel()
   assert.equal(panel.epic.current[0].claimed, false)
   assert.deepEqual(panel.epic.current[0].missingFor, ['主号'], '用本机的备注名，不被 Epic 昵称覆盖')
+  assert.equal(panel.epic.country, 'US', '按登录账号注册的地区判断锁区')
+  assert.ok(fake.calls.some(c => c.path.endsWith('/freeGamesPromotions')), '拉了促销列表')
   assert.equal((await p.run({ trigger: 'manual' })).outcome, OUTCOME.TO_CLAIM)
 }))
 
@@ -222,4 +228,82 @@ test('取消登录后不会再存账号', () => withHome(async (env) => {
   await assert.rejects(p.loginWait(), { code: 'EPIC_NO_PENDING_LOGIN' })
   await new Promise(r => setTimeout(r, 50))
   assert.equal((await listAccounts('epic', env)).length, 0)
+}))
+
+/**
+ * 两个账号、两个地区：美区号 us1、国区号 cn1。
+ * 全球列表有 offer1（都能领）和 locked（国区商店没有）；国区列表只有 offer1。
+ */
+function twoRegionEpic({ owned = {} } = {}) {
+  const game = (id, item) => ({
+    id, namespace: `ns-${id}`, title: id, items: [{ id: item }],
+    promotions: { promotionalOffers: [{ promotionalOffers: [{ startDate: '2026-12-03T16:00:00.000Z', endDate: '2026-12-10T16:00:00.000Z', discountSetting: { discountPercentage: 0 } }] }] },
+  })
+  const list = els => ({ data: { Catalog: { searchStore: { elements: els } } } })
+  const all = list([game('offer1', 'item1'), game('locked', 'itemL')])
+  const cn = list([game('offer1', 'item1')])
+  const country = { us1: 'US', cn1: 'CN' }
+  const promoCalls = []
+  const fetchImpl = async (url, init = {}) => {
+    const u = new URL(url)
+    const form = init.body ? Object.fromEntries(new URLSearchParams(init.body)) : {}
+    const bearer = ((init.headers && init.headers.Authorization) || '').replace(/^bearer /, '')
+    if (u.pathname.endsWith('/freeGamesPromotions')) {
+      const c = u.searchParams.get('country') || ''
+      promoCalls.push(c)
+      return reply(200, c === 'CN' ? cn : all)
+    }
+    if (u.pathname.endsWith('/oauth/token')) {
+      if (form.grant_type === 'device_auth') return reply(200, { access_token: `dev-${form.account_id}`, account_id: form.account_id })
+      if (form.grant_type === 'exchange_code') {
+        const acc = form.exchange_code.replace(/^ex-dev-/, '')
+        return reply(200, { access_token: `launcher-${acc}`, account_id: acc })
+      }
+    }
+    if (u.pathname.endsWith('/oauth/exchange')) return reply(200, { code: `ex-${bearer}` })
+    const ent = /\/account\/(\w+)\/entitlements$/.exec(u.pathname)
+    if (ent) return reply(200, Number(u.searchParams.get('start')) ? [] : (owned[ent[1]] || []).map(id => ({ catalogItemId: id })))
+    const acc = /\/public\/account\/(\w+)$/.exec(u.pathname)
+    if (acc) return reply(200, { id: acc[1], country: country[acc[1]] })
+    return reply(404, { errorCode: 'errors.com.epicgames.common.not_found' })
+  }
+  return { fetchImpl, promoCalls }
+}
+
+test('不同地区的几个账号：各按各的地区判断，锁区的号不拖累别的号', () => withHome(async (env) => {
+  await addAccount('epic', { accountId: 'us1', deviceId: 'd', secret: 's', client: 'android', name: '美区号' }, env)
+  await addAccount('epic', { accountId: 'cn1', deviceId: 'd', secret: 's', client: 'android', name: '国区号' }, env)
+  const fake = twoRegionEpic({ owned: { us1: ['item1'], cn1: [] } })
+  const p = createEpicProvider({ env, fetchImpl: fake.fetchImpl, now: () => NOW })
+  const panel = await p.panel()
+  assert.deepEqual([...new Set(fake.promoCalls)].sort(), ['', 'CN', 'US'], '全球 + 两个账号各自的地区都拉了')
+  assert.match((await p.account()).detail, /美区号（美区）、国区号（国区）/)
+
+  const offer1 = panel.epic.current.find(g => g.offerId === 'offer1')
+  assert.deepEqual(offer1.ownedBy, ['美区号'])
+  assert.deepEqual(offer1.missingFor, ['国区号'])
+  assert.equal(offer1.claimed, false)
+  assert.equal(offer1.multi, true)
+
+  const locked = panel.epic.current.find(g => g.offerId === 'locked')
+  assert.equal(locked.regionLocked, undefined, '美区号能领，就不算整体锁区')
+  assert.deepEqual(locked.lockedFor, ['国区号（国区）'])
+  assert.deepEqual(locked.missingFor, ['美区号'], '只等能领的那个号')
+  assert.equal(panel.today.points, 2)
+
+  // 美区号把锁区那款领了、国区号把 offer1 领了：全部算领完，锁区的国区号不拖后腿
+  const done = twoRegionEpic({ owned: { us1: ['item1', 'itemL'], cn1: ['item1'] } })
+  const p2 = createEpicProvider({ env, fetchImpl: done.fetchImpl, now: () => NOW })
+  const panel2 = await p2.panel()
+  assert.ok(panel2.epic.current.every(g => g.claimed))
+  assert.equal((await p2.run({ trigger: 'auto' })).outcome, OUTCOME.ALREADY)
+}))
+
+test('环境变量强制地区：所有账号都按它算', () => withHome(async (env) => {
+  await addAccount('epic', { accountId: 'us1', deviceId: 'd', secret: 's', client: 'android', name: '美区号' }, env)
+  const fake = twoRegionEpic()
+  const p = createEpicProvider({ env: { ...env, DSH_CHECKIN_ALL_EPIC_COUNTRY: 'CN' }, fetchImpl: fake.fetchImpl, now: () => NOW })
+  const panel = await p.panel()
+  assert.deepEqual([...new Set(fake.promoCalls)].sort(), ['', 'CN'])
+  assert.equal(panel.epic.current.find(g => g.offerId === 'locked').regionLocked, 'CN')
 }))

@@ -138,7 +138,7 @@ node bin/dsh-checkin-all.js set lingxi "<sid>" --name 小号
   - 说明：查游戏库借用的是 Epic 官方客户端公开流传的 client id（和开源启动器 Legendary / Heroic 一样），
     严格说不是 Epic 给第三方开放的用法。插件只保存 Epic 发的设备凭据（`secrets.json`，0600），不碰密码；
     改密码或在 Epic 账号设置里撤销后需要重新登录。
-  地区默认国区，环境变量 `DSH_CHECKIN_ALL_EPIC_COUNTRY=US` 之类可改
+  地区：登录了就按 Epic 账号注册的国家（几个不同地区的账号可以同时登录，各按各的地区判断能不能领、领没领），没登录默认国区，环境变量 `DSH_CHECKIN_ALL_EPIC_COUNTRY=US` 之类可强制所有账号按某个地区算。「去领取」用的是浏览器里登录的那个 Epic 账号，换号领要在浏览器里切账号。锁区的游戏（你的地区商店里没有的）也会列出来，标「可能领不了」，不算待领取、不提醒。Epic 假日神秘游戏期间卡片上有「🎁 假日神秘游戏」标记，揭晓前的写「假日神秘游戏 第 N 款」
 
 ## 安装
 

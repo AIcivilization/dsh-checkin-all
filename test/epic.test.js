@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import {
-  claimUrl, createEpicProvider, formatBeijing, pageSlug, parseFreeGames, promoUrl, weeklyHistory,
+  claimUrl, createEpicProvider, formatBeijing, mergeRegion, mysteryInfo, pageSlug, parseFreeGames, promoUrl, regionName, weeklyHistory,
 } from '../lib/providers/epic.js'
 import { NEEDS_USER_OUTCOMES, OUTCOME } from '../lib/providers/base.js'
 import { isSettled } from '../lib/store.js'
@@ -154,14 +154,17 @@ test('促销列表缓存 10 分钟；手动检查强制刷新', () => withHome(a
   const calls = []
   let t = NOW
   const p = createEpicProvider({ env, fetchImpl: fakeFetch(FIXTURE, calls), now: () => t })
+  // 每次拉两份：全球 + 国区
   await p.panel()
   await p.panel()
-  assert.equal(calls.length, 1)
-  await p.run({ trigger: 'manual' })
   assert.equal(calls.length, 2)
+  assert.ok(!String(calls[0]).includes('country='), '第一份是全球列表')
+  assert.ok(String(calls[1]).includes('country=CN'), '第二份是国区列表')
+  await p.run({ trigger: 'manual' })
+  assert.equal(calls.length, 4)
   t += 11 * 60_000
   await p.panel()
-  assert.equal(calls.length, 3)
+  assert.equal(calls.length, 6)
 }))
 
 test('接口挂了就报错，交给调度器退避重试', () => withHome(async (env) => {
@@ -236,4 +239,82 @@ test('神秘游戏揭晓前原价是 0：不显示原价', () => {
   const { upcoming } = parseFreeGames({ data: { Catalog: { searchStore: { elements: [el] } } } }, Date.parse('2026-12-10T17:00:00Z'))
   assert.equal(upcoming.length, 1)
   assert.equal(upcoming[0].originalPrice, '')
+})
+
+/** 全球列表和国区列表不一样：country=CN 的请求回 cn，别的回 global */
+function regionFetch(global, cn, calls = []) {
+  return async (url) => {
+    calls.push(url)
+    return { ok: true, status: 200, json: async () => (String(url).includes('country=CN') ? cn : global) }
+  }
+}
+
+const LOCKED_GLOBAL = {
+  data: { Catalog: { searchStore: { elements: [
+    ...FIXTURE.data.Catalog.searchStore.elements,
+    el('skull', 'Skull and Bones Deluxe Edition', { promotions: { promotionalOffers: promo('2026-12-09T16:00:00.000Z', '2026-12-16T16:00:00.000Z', 0), upcomingPromotionalOffers: [] } }),
+  ] } } },
+}
+
+test('锁区：只在全球列表里的也列出来，标国区领不了；不算待领取、不提醒', () => withHome(async (env) => {
+  const p = createEpicProvider({ env, fetchImpl: regionFetch(LOCKED_GLOBAL, FIXTURE), now: () => NOW })
+  const panel = await p.panel()
+  const skull = panel.epic.current.find(g => g.offerId === 'skull')
+  assert.equal(skull.regionLocked, 'CN')
+  assert.equal(panel.epic.current.find(g => g.offerId === 'free1').regionLocked, undefined)
+  assert.equal(panel.today.points, 1, '只算能领的那款')
+  assert.match(panel.description, /《Skull and Bones Deluxe Edition》 国区商店没有/)
+  assert.deepEqual(panel.epic.history[0].games.map(g => g.title), ['Strange Antiquities'], '领不了的不进「最近几周」')
+
+  await p.mark('free1', true)
+  const r = await p.run({ trigger: 'auto' })
+  assert.equal(r.outcome, 'already_claimed', '能领的都领了就算领完，锁区那款不催')
+  // 锁区的也能手动标
+  assert.equal((await p.mark('skull', true)).claimed, true)
+}))
+
+test('这周只有锁区的游戏：本周没有能领的，不提醒', () => withHome(async (env) => {
+  const only = { data: { Catalog: { searchStore: { elements: [LOCKED_GLOBAL.data.Catalog.searchStore.elements.at(-1)] } } } }
+  const empty = { data: { Catalog: { searchStore: { elements: [] } } } }
+  const p = createEpicProvider({ env, fetchImpl: regionFetch(only, empty), now: () => NOW })
+  const panel = await p.panel()
+  assert.equal(panel.today.tag, '国区没有')
+  assert.equal(panel.today.status, 4)
+  assert.equal((await p.run({ trigger: 'auto' })).outcome, 'no_task')
+}))
+
+test('环境变量指定地区：按那个地区判断锁区', () => withHome(async (env) => {
+  const calls = []
+  const p = createEpicProvider({ env: { ...env, DSH_CHECKIN_ALL_EPIC_COUNTRY: 'us' }, fetchImpl: regionFetch(LOCKED_GLOBAL, FIXTURE, calls), now: () => NOW })
+  const panel = await p.panel()
+  assert.ok(calls.some(u => String(u).includes('country=US')))
+  assert.equal(panel.epic.regionName, '美区')
+  assert.equal(panel.epic.current.find(g => g.offerId === 'skull').regionLocked, undefined, '美区列表（这里回的是全球那份）里有，不算锁区')
+}))
+
+test('地区列表拉不到：只用全球的，不报错', () => withHome(async (env) => {
+  const fetchImpl = async url => (String(url).includes('country=') ? { ok: false, status: 503 } : { ok: true, status: 200, json: async () => LOCKED_GLOBAL })
+  const p = createEpicProvider({ env, fetchImpl, now: () => NOW })
+  const panel = await p.panel()
+  assert.equal(panel.epic.current.length, 2)
+  assert.ok(panel.epic.current.every(g => !g.regionLocked))
+}))
+
+test('mergeRegion：两边都有用地区版，只在地区有的也保留', () => {
+  const g = { current: [{ offerId: 'a', title: 'A', endDate: '2026-12-17T00:00:00Z', originalPrice: '$10' }, { offerId: 'b', title: 'B', endDate: '2026-12-17T00:00:00Z' }], upcoming: [] }
+  const h = { current: [{ offerId: 'a', title: 'A', endDate: '2026-12-17T00:00:00Z', originalPrice: '¥68' }, { offerId: 'c', title: 'C', endDate: '2026-12-18T00:00:00Z' }], upcoming: [] }
+  const m = mergeRegion(g, h, 'CN')
+  assert.deepEqual(m.current.map(x => [x.offerId, x.regionLocked || '', x.originalPrice || '']), [['a', '', '¥68'], ['b', 'CN', ''], ['c', '', '']])
+  assert.equal(regionName('CN'), '国区')
+  assert.equal(regionName('BR'), 'BR 区')
+})
+
+test('神秘游戏：认出第几款、是不是假日活动', () => {
+  assert.deepEqual(mysteryInfo('Mystery Game 2 - Holiday Sale 2026'), { no: 2, holiday: true })
+  assert.deepEqual(mysteryInfo('Mystery Game'), { no: 0, holiday: false })
+  assert.equal(mysteryInfo('Skull and Bones'), null)
+  const { upcoming } = parseFreeGames({ data: { Catalog: { searchStore: { elements: [
+    el('m2', 'Mystery Game 2 - Holiday Sale 2026', { promotions: { promotionalOffers: [], upcomingPromotionalOffers: promo('2026-12-17T16:00:00.000Z', '2026-12-18T16:00:00.000Z', 0) } }),
+  ] } } } }, NOW)
+  assert.deepEqual(upcoming[0].mystery, { no: 2, holiday: true })
 })
