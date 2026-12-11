@@ -1013,11 +1013,8 @@ function epicRowHTML(g, linked) {
       <div class="einfo">
         <div class="etitle">${esc(g.title)}</div>
         <div class="emeta">${g.originalPrice ? `原价 ${esc(g.originalPrice)} · ` : ''}免费到 ${esc(g.endText)}</div>
-        ${g.regionLocked ? `<div class="elock">${esc(g.regionLockedName)}商店里没有这款，${esc(g.regionLockedName)}账号可能领不了；能不能领，点「去领取」看 Epic 结账页怎么说</div>` : ''}
-        ${g.multi && g.missingFor && g.missingFor.length
-          ? `<div class="emeta">${g.ownedBy.length ? `已入库：${esc(g.ownedBy.join('、'))}；` : ''}还没领：${esc(g.missingFor.join('、'))}（「去领取」用的是浏览器里登录的那个 Epic 账号，换号领要在浏览器里切账号）</div>` : ''}
-        ${!g.regionLocked && g.lockedFor && g.lockedFor.length
-          ? `<div class="elock">${esc(g.lockedFor.join('、'))} 那个区的商店里没有这款，领不了</div>` : ''}
+        ${g.regionLocked ? `<div class="elock">${esc(g.regionLockedName)}商店里没有这款，${esc(g.regionLockedName)}账号可能领不了；能不能领，点「去领取」看 Epic 结账页怎么说。Epic 账号的地区是注册时定的，换不了；手上有别的地区的 Epic 账号，就在插件里登录它（「登录」或「再加一个账号」），插件会按它的地区算</div>` : ''}
+        ${g.multi && !g.regionLocked ? epicAccountRowsHTML(g) : ''}
         <div class="eacts">
           ${g.inLibrary
             ? '<span class="eok">✓ 已入库</span>'
@@ -1062,7 +1059,10 @@ function epicEventHTML(current, upcoming) {
   const daily = next && Date.parse(next.endDate) - Date.parse(next.startDate) <= 36 * 3600_000
   const when = !next ? '每款揭晓前都保密'
     : daily ? `${esc(next.startText)} 起每天换一款，揭晓前保密` : `下一款 ${esc(next.startText)} 揭晓`
-  return `<div class="eevent">🎁 Epic 假日神秘游戏进行中 · ${when}</div>`
+  // 这一轮的你都领不了（锁区）：别只喊「进行中」，先说清楚
+  const locked = current.length > 0 && current.every(g => g.regionLocked)
+  const now = locked ? `这一款${esc(current[0].regionLockedName)}领不了 · ` : ''
+  return `<div class="eevent">🎁 Epic 假日神秘游戏进行中 · ${now}${when}</div>`
 }
 
 /** 本周的游戏；这周没有就把下一轮的带图列出来 */
@@ -1073,7 +1073,35 @@ function epicListHTML(current, upcoming, linked) {
   return '<span class="muted">这会儿没有免费游戏，等下一轮</span>'
 }
 
+/**
+ * 几个号的时候，每个号一行：已入库 / 待领取（复制领取链接）/ 领不了。
+ * 「去领取」打开的是浏览器里登录的那个号；给别的号领，复制链接到那个号的浏览器（另一个 Chrome 用户、无痕窗口）里打开。
+ */
+function epicAccountRowsHTML(g) {
+  const rows = (g.perAccount || []).map((a) => {
+    const who = `<span class="eacc-name">${esc(a.name)}</span><span class="eacc-region">${esc(a.region)}</span>`
+    if (a.state === 'owned') return `<div class="eacc owned">${who}<span class="eacc-state">✓ 已入库</span></div>`
+    if (a.state === 'locked') return `<div class="eacc locked">${who}<span class="eacc-state">领不了（${esc(a.region)}没有这款）</span></div>`
+    return `<div class="eacc missing">${who}<span class="eacc-state">待领取</span>
+      <button class="btn tiny" data-epic-copy="${esc(g.claimUrl)}" title="复制后粘到这个号所在的浏览器（另一个 Chrome 用户或无痕窗口）里打开">复制领取链接</button></div>`
+  }).join('')
+  return rows ? `<div class="eaccs">${rows}</div>` : ''
+}
+
 function wireEpicRows(box, linked) {
+  for (const el of box.querySelectorAll('[data-epic-copy]')) {
+    el.onclick = async () => {
+      const url = el.dataset.epicCopy
+      try {
+        await navigator.clipboard.writeText(url)
+        el.textContent = '已复制，去那个号的浏览器里打开'
+      } catch {
+        window.prompt('复制这个链接，到那个号的浏览器里打开：', url)
+      }
+      EPIC_RECHECK = linked
+      setTimeout(() => { el.textContent = '复制领取链接' }, 2500)
+    }
+  }
   // 点了「去领取」：等你从浏览器切回来，自动再查一次游戏库（登录了才有用）
   for (const el of box.querySelectorAll('[data-epic-claim]')) el.addEventListener('click', () => { EPIC_RECHECK = linked })
   for (const el of box.querySelectorAll('[data-epic-mark]')) el.onclick = () => markEpic(el.dataset.epicMark, true, el)
@@ -1097,8 +1125,9 @@ function renderEpicWeeks(weeks) {
     const tag = w.claimed === all ? '<span class="echip ok">都领了</span>'
       : w.claimed ? `<span class="echip warn">领了 ${w.claimed}/${all}</span>`
         : live ? '<span class="echip warn">还没领</span>' : '<span class="echip">没领</span>'
+    const perAcc = (w.accounts || []).map(a => `<span class="echip${a.got === a.total ? ' ok' : ''}">${esc(a.name)} ${a.got}/${a.total}</span>`).join('')
     return `<div class="eweek">
-      <div class="eweek-head"><span class="eweek-date">${esc(w.startText)} 起</span>${tag}</div>
+      <div class="eweek-head"><span class="eweek-date">${esc(w.startText)} 起</span>${tag}${perAcc}</div>
       ${w.games.map(g => `<div class="eweek-game${g.claimed ? ' done' : ''}">
         <span class="mark">${g.claimed ? '✓' : '·'}</span>
         ${g.pageUrl ? `<a class="link" href="${esc(g.pageUrl)}" target="_blank" rel="noreferrer">${esc(g.title)}</a>` : esc(g.title)}
@@ -1535,9 +1564,13 @@ async function startLogin(id, opts = {}) {
         $('#login-status').textContent = '等待浏览器授权…'
       }
     } else {
-      $('#login-hint').textContent = id === 'epic'
-        ? '在浏览器里打开下面的地址，登录 Epic 并确认设备码。一次登录长期有效，以后自动查游戏库。'
-        : '在浏览器里打开下面的地址，输入设备码确认一次即可（和 App 里登录是同一个流程）。'
+      const epicAdding = id === 'epic' && Boolean(providerOf('epic') && providerOf('epic').account && providerOf('epic').account.linked)
+      $('#login-hint').textContent = id !== 'epic'
+        ? '在浏览器里打开下面的地址，输入设备码确认一次即可（和 App 里登录是同一个流程）。'
+        : epicAdding
+          // 网页会直接用浏览器里已经登录的那个 Epic 号确认：加别的号得先换掉它
+          ? '要加的是另一个 Epic 账号：先在浏览器里退出 Epic，或者用无痕（隐私）窗口打开下面的地址，再用那个账号登录并确认设备码。直接打开的话，网页会用浏览器里已登录的那个号确认，等于重登一遍原来的号。'
+          : '在浏览器里打开下面的地址，登录 Epic 并确认设备码。一次登录长期有效，以后自动查游戏库。'
       $('#login-status').textContent = `等待确认…（${Math.round(info.expiresInSec / 60)} 分钟内有效）`
     }
 
@@ -1610,9 +1643,14 @@ async function startLogin(id, opts = {}) {
         if (r.ok) {
           clearInterval(loginPoll)
           $('#login').classList.add('hidden')
-          banner(r.account ? `登录成功（${r.account}）` : '登录成功', 'ok')
           PANELS.delete(id)
           await refresh()
+          // refresh 之后再出横幅：refresh 会重画顶部提示，先出的会被盖掉
+          if (r.existing) {
+            banner(`这个 Epic 账号（${r.account}）早就登录过了，没有新增。要加另一个号：先在浏览器里退出 Epic，或用无痕窗口打开登录地址，再用那个号登录`, 'warn')
+          } else {
+            banner(r.account ? `登录成功（${r.account}）` : '登录成功', 'ok')
+          }
         } else if (r.code !== 'OAUTH_ABORTED') {
           $('#login-status').textContent = r.message || '等待确认…'
         }

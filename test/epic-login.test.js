@@ -290,12 +290,25 @@ test('不同地区的几个账号：各按各的地区判断，锁区的号不�
   assert.deepEqual(locked.lockedFor, ['国区号（国区）'])
   assert.deepEqual(locked.missingFor, ['美区号'], '只等能领的那个号')
   assert.equal(panel.today.points, 2)
+  assert.deepEqual(offer1.perAccount, [
+    { name: '美区号', region: '美区', state: 'owned' },
+    { name: '国区号', region: '国区', state: 'missing' },
+  ])
+  assert.deepEqual(locked.perAccount.map(a => a.state), ['missing', 'locked'])
+  // 提醒里写明是哪个号还没领
+  const r = await p.run({ trigger: 'auto' })
+  assert.equal(r.outcome, OUTCOME.TO_CLAIM)
+  assert.match(r.message, /《offer1》（国区号）/)
+  assert.match(r.message, /《locked》（美区号）/)
+  // 「最近几周」按号计数：美区号 2 款里领了 1，国区号能领的只有 1 款、没领
+  assert.deepEqual(panel.epic.history[0].accounts, [{ name: '美区号', got: 1, total: 2 }, { name: '国区号', got: 0, total: 1 }])
 
   // 美区号把锁区那款领了、国区号把 offer1 领了：全部算领完，锁区的国区号不拖后腿
   const done = twoRegionEpic({ owned: { us1: ['item1', 'itemL'], cn1: ['item1'] } })
   const p2 = createEpicProvider({ env, fetchImpl: done.fetchImpl, now: () => NOW })
   const panel2 = await p2.panel()
   assert.ok(panel2.epic.current.every(g => g.claimed))
+  assert.deepEqual(panel2.epic.history[0].accounts, [{ name: '美区号', got: 2, total: 2 }, { name: '国区号', got: 1, total: 1 }], '领完之后记录跟着更新')
   assert.equal((await p2.run({ trigger: 'auto' })).outcome, OUTCOME.ALREADY)
 }))
 
@@ -306,4 +319,22 @@ test('环境变量强制地区：所有账号都按它算', () => withHome(async
   const panel = await p.panel()
   assert.deepEqual([...new Set(fake.promoCalls)].sort(), ['', 'CN'])
   assert.equal(panel.epic.current.find(g => g.offerId === 'locked').regionLocked, 'CN')
+}))
+
+test('「再加一个账号」登到的还是原来那个号：不重复加，告诉面板没有新增', () => withHome(async (env) => {
+  const fake = fakeEpic({ pendingPolls: 0, promo: PROMO })
+  const p = createEpicProvider({ env, fetchImpl: fake.fetchImpl, now: () => NOW })
+  const login = async () => {
+    await p.loginStart()
+    for (let i = 0; i < 20; i += 1) {
+      const r = await p.loginWait({ timeoutMs: 200 })
+      if (r.ok) return r
+    }
+    throw new Error('登录没完成')
+  }
+  assert.equal((await login()).existing, false, '第一次是新加')
+  const again = await login()
+  assert.equal(again.existing, true, '同一个号再登一次')
+  assert.equal(again.account, '玩家一号')
+  assert.equal((await listAccounts('epic', env)).length, 1)
 }))

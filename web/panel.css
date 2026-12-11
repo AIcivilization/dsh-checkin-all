@@ -517,3 +517,14 @@ body.cards-only .foot { padding-bottom: 12px; }
   border: 1px solid rgba(220, 70, 90, .3);
 }
 .egame.mystery .etitle .echip { margin-left: 6px; vertical-align: 1px; }
+
+/* 几个 Epic 号：每个号一行 */
+.eaccs { display: flex; flex-direction: column; gap: 3px; margin: 4px 0 2px; }
+.eacc { display: flex; align-items: center; gap: 6px; font-size: 11px; }
+.eacc-name { font-weight: 600; }
+.eacc-region { color: var(--t3); }
+.eacc-state { margin-right: 2px; }
+.eacc.owned .eacc-state { color: var(--ok); }
+.eacc.missing .eacc-state { color: var(--warn); }
+.eacc.locked { color: var(--t3); }
+.eweek-head .echip + .echip { margin-left: 2px; }
