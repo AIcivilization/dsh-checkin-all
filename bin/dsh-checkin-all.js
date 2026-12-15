@@ -11,7 +11,7 @@
 // 服务名：minimax（MiniMax Code）/ lingxi（WPS 灵犀）/ dumate（百度 DuMate）/ astudio（AStudio）/ qoder（Qoder）/ trae（Trae）/ doubao（豆包）/ codearts（华为 CodeArts）/ buddy（腾讯 WorkBuddy）/ xiaohuanxiong（商汤小浣熊）/ teleagent（天翼 AI）
 //
 // 系统 crontab 里可以这样挂（不想依赖 DSH 常驻时）：
-//   0 9 * * * /path/to/dsh-checkin-all cron >> ~/.dsh/dsh-checkin-all/cron.log 2>&1
+//   5 10 * * * /path/to/dsh-checkin-all cron >> ~/.dsh/dsh-checkin-all/cron.log 2>&1
 
 import { Runner } from '../lib/runner.js'
 import { loadConfig, loadState, saveConfig, providerConfig } from '../lib/store.js'
@@ -32,8 +32,8 @@ function printPanel(panel, unit) {
   // 「每日登录积分」型服务（AStudio）：只显示今天一天，不显示「本周 7 天」
   if (panel.style === 'daily') {
     const day = panel.days[0]
-    const done = day.status === 3
-    console.log(`  今天  +${String(day.points).padStart(5)}${done ? '  已到账' : '  可领取'}  ← 今天`)
+    const tag = day.tag || (day.status === 3 ? '已到账' : '可领取')
+    console.log(`  今天  +${String(day.points).padStart(5)}  ${tag}  ← 今天`)
     if (panel.accountCredits) console.log(`  账户累计 ${panel.accountCredits} ${unit}`)
     return
   }
@@ -69,7 +69,7 @@ async function main() {
       console.log(`── ${meta.name} ──`)
       console.log(account.loggedIn
         ? `登录：已登录（${account.detail || ''}）`
-        : `登录：未登录${account.detail ? `（${account.detail}）` : ''}`)
+        : `登录：${account.label || '未登录'}${account.detail ? `（${account.detail}）` : ''}`)
       console.log(`自动签到：${own.enabled ? `每天 ${own.time}` : '已关闭'}${meta.timeZoneMode === 'fixed' ? `（按 ${meta.timeZone} 算日期）` : ''}`)
       console.log(`连续 ${ps.streak || 0} 天`)
       if (ps.lastAttempt) console.log(`最近一次：${ps.lastAttempt.message}`)
@@ -283,8 +283,8 @@ main().catch((error) => {
   if (error.code === 'ASTUDIO_NOT_LOGGED_IN' || error.code === 'ASTUDIO_SESSION_EXPIRED') {
     console.error('AStudio 没登录或登录失效：打开 AStudio App 登录一次')
   }
-  if (error.code === 'QODER_NOT_CONFIGURED' || error.code === 'QODER_AUTH') {
-    console.error('Qoder 没配置：在面板里添加个人访问令牌（PAT）')
+  if (error.code === 'QODER_NOT_CONFIGURED' || error.code === 'QODER_MANUAL_CONFIG') {
+    console.error('命令行可设置 DSH_CHECKIN_ALL_QODER_ENV=1，并提供 QODERCN_PERSONAL_ACCESS_TOKEN（国内版）或 QODER_PERSONAL_ACCESS_TOKEN（海外版）')
   }
   if (error.code === 'TRAE_NOT_LOGGED_IN') {
     console.error('Trae 没登录：打开 Trae App 登录一次（要在装了 Trae 的电脑上签）')

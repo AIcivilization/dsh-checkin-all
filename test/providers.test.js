@@ -523,7 +523,7 @@ test('Qoder 活动每天 10:00（UTC+8）才换新一轮', () => {
 })
 
 test('Qoder 从活动列表挑出当天能领的 CLAIM_BENEFIT', () => {
-  const now = Date.now()
+  const now = Date.parse('2026-11-05T10:01:00+08:00')
   const campaign = { actionType: 'CLAIM_BENEFIT', campaignId: 'c1', startAt: now - 1000, endAt: now + 1000, claimStatus: 'CLAIMABLE' }
   assert.equal(claimableCampaign({ campaigns: [campaign] }, now), campaign)
   // 已过期的活动不选
@@ -536,7 +536,7 @@ test('Qoder 从活动列表挑出当天能领的 CLAIM_BENEFIT', () => {
 test('Qoder 已领取（CLAIMED）的活动不能再当「可领」返回', () => {
   // 这是实际踩到的坑：以前只看时间窗口，不看 claimStatus，
   // 于是已领的活动也被返回，每次签到都白打一次 claim 接口。
-  const now = Date.now()
+  const now = Date.parse('2026-11-05T10:01:00+08:00')
   const claimed = {
     actionType: 'CLAIM_BENEFIT', campaignId: 'c1', claimStatus: 'CLAIMED',
     startAt: now - 1000, endAt: now + 1000, benefit: { amount: 100 },

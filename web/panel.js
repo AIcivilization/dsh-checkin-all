@@ -122,6 +122,7 @@ function cardHTML(p, { dragging = false } = {}) {
     : '<span class="cmark bad" aria-hidden="true">✗</span>'
   const loginText = expired
     ? '已过期'
+    : p.id === 'qoder' && !loggedIn ? '未配置'
     : p.noLogin ? (p.account && p.account.linked ? '已登录' : '手动标记') : loggedIn ? '已登录' : '未登录'
 
   let checkMark
@@ -442,12 +443,12 @@ function renderDetail() {
     <section class="card" id="qoder-card">
       <div class="card-head"><h2>Qoder 令牌</h2><span class="hint" id="qoder-status"></span></div>
       <div class="field">
-        <p class="hint"><b>先看这里：</b>本机装了 Qoder 桌面 App 并且登录着的话，<b>不用填令牌</b>——插件会自动读 App 里的登录（看上面「登录状态」）。这一栏只用于没有 App、或者想再加一个账号的情况。</p>
+        <p class="hint"><b>Windows 和 Linux</b> 请使用个人访问令牌（PAT）。只有 macOS 支持自动读取本机 Qoder App 登录。可在这里添加多个账号。</p>
       </div>
       <div class="field">
         <p class="hint">令牌在 <b>Qoder 网页版</b>创建，不在桌面 App 里，所以 App 里翻不到。步骤：浏览器登录 Qoder →
           <a class="link" href="https://qoder.com/account/integrations" target="_blank" rel="noreferrer">海外版 ↗</a> /
-          <a class="link" href="https://qoder.com.cn/account/integrations" target="_blank" rel="noreferrer">国内版 ↗</a> →
+          <a class="link" href="https://qoder.cn/account/integrations" target="_blank" rel="noreferrer">国内版 ↗</a> →
           点「创建令牌」→ 复制。令牌以 <code>pt-</code> 开头，只显示一次。旧版页面可能在「设置 → API 令牌」或「账号 → 集成」下面。</p>
       </div>
       <div class="field">
@@ -817,7 +818,7 @@ async function loadQoderList() {
       <div class="row">
         <span class="label">${esc(q.name || `#${q.id}`)} · ${q.region === 'intl' ? '海外' : '国内'}</span>
         <span class="value">
-          <button class="btn tiny" data-qoder-del="${esc(q.id)}">删除</button>
+          ${q.fromEnv ? '环境变量（只读）' : `<button class="btn tiny" data-qoder-del="${esc(q.id)}">删除</button>`}
         </span>
       </div>`).join('')
     for (const btn of box.querySelectorAll('[data-qoder-del]')) {
@@ -1308,7 +1309,7 @@ function renderWeek(panel) {
     const done = day.status === 3
     // tag 可以由 provider 自己给（有的服务是「已领」有的服务是「已到账」）
     const tag = day.tag || (done ? '已到账' : '可领取')
-    box.innerHTML = `<div class="day ${done ? 'claimed' : 'claimable'} today">
+    box.innerHTML = `<div class="day ${done ? 'claimed' : day.status === 2 ? 'claimable' : ''} today">
       <div class="no">今天</div>
       <div class="pts">+${day.points}</div>
       <div class="tag">${esc(tag)}</div>

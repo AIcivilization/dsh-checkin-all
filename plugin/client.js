@@ -258,10 +258,10 @@ window.__ModuleLoader__.load({
 
         h(Section, { title: L('它怎么工作', 'How it works') },
           h('div', null, L(
-            '优先用本机 App 已经存好的登录凭据（MiniMax Code、WPS 灵犀、Qoder 等），读不到再用面板里添加的令牌或 Cookie，' +
+            '各服务使用本机 App 的登录或面板里添加的令牌、Cookie。Qoder 仅在 macOS 支持自动读取 App 登录。' +
             '每天到点（北京时间）调用各服务的官方签到接口签一次。不保存你的账号密码，也不上传任何东西。',
-            'It prefers the credentials the apps already store locally (MiniMax Code, WPS Lingxi, Qoder, …), falling back to tokens or cookies added in the panel, ' +
-            'and calls each service\'s official check-in endpoint once a day at your chosen time (Beijing time). ' +
+            'Services use local app sign-ins or tokens and cookies added in the panel. Qoder app sign-in is available on macOS only. ' +
+            'The plugin calls each service\'s check-in endpoint once a day at your chosen time (Beijing time). ' +
             'No password is stored and nothing is uploaded.'))),
 
         h(Section, { title: L('在对话里用', 'From the chat') },

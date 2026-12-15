@@ -5,7 +5,7 @@
 [![license](https://img.shields.io/npm/l/dsh-checkin-all?style=flat-square&color=green)](./LICENSE)
 [![node](https://img.shields.io/node/v/dsh-checkin-all?style=flat-square&logo=node.js)](https://nodejs.org)
 [![dsh](https://img.shields.io/badge/dsh-%E2%89%A50.2.0-4B32C3?style=flat-square)](https://github.com/deepseek-ai/dsh)
-[![tests](https://img.shields.io/badge/tests-242%20passing-brightgreen?style=flat-square)](./test)
+[![tests](https://img.shields.io/badge/tests-271%20passing-brightgreen?style=flat-square)](./test)
 [![services](https://img.shields.io/badge/%E5%86%85%E7%BD%AE%E6%9C%8D%E5%8A%A1-13-2f6bff?style=flat-square)](#支持的服务)
 
 **签到 / 自动签到 / 每日签到 / 打卡 / 领积分 / 多账号 / DIY 自定义签到 / DeepSeek Harness 插件**
@@ -26,7 +26,7 @@
 
 ### 1. 内置 13 个服务，开箱即用
 
-装上就能签，凭据自动从本机 App 里读，不用手动配。详见下方「支持的服务」。
+各服务的登录方式见下方「支持的服务」。Windows 和 Linux 上使用 [Qoder](#qoder) 需要个人访问令牌（PAT）。
 
 ### 2. 没有的服务？自己 DIY 一个
 
@@ -84,8 +84,7 @@ node bin/dsh-checkin-all.js set lingxi "<sid>" --name 小号
 汇总规则：任一账号签上就算成功，积分累加，连续天数取最大值；单个账号失败不影响其他账号，消息里会点名是哪个失败。
 **每个账号的结果单独记**：有账号没签上，定时器会在退避后再签一次（只要还有账号没签上就不算「今天签完了」）。
 
-**本机 App 登着的账号 + 你添加的账号一起签**：比如本机 Qoder App 登的是你，面板里又加了同事的令牌，两个都签，
-不会因为加了一个就把本机那个顶掉（同一个账号会自动去重）。
+**本机 App 登录的账号和面板添加的账号可以一起签。** 例如在 macOS 上，面板添加第二个 Qoder 账号后，本机 Qoder App 登录的账号仍会参与签到。
 
 支持多账号的：灵犀、DuMate、AStudio、Qoder、Trae、豆包、CodeArts、WorkBuddy、小浣熊、TeleAgent、OfficeAce，以及**所有 DIY 的自定义服务**。
 （MiniMax 例外：凭据是 App 的 OAuth 文件且 refresh token 一次性，不适合多账号。）
@@ -98,7 +97,7 @@ node bin/dsh-checkin-all.js set lingxi "<sid>" --name 小号
 | WPS 灵犀 | 灵犀自己的 Cookies（`wps_sid`） | 智点 | ✅ | **北京时间** |
 | 百度 DuMate | `qianfan-desktop-app/auth.json`（加密 cookie） | 积分 | ✅ | **北京时间** |
 | AStudio | `~/.acode/acode/userdata/astron-session.json` | 积分 | ✅ | **北京时间** |
-| Qoder | 本机 Qoder App 登录（自动读），或面板填 PAT | 积分 | ✅ | **北京时间** |
+| [Qoder](#qoder) | 面板或环境变量提供 PAT，macOS 也支持本机 App 登录 | 积分 | ✅ | **北京时间 10:00 起** |
 | Trae | 本机 Trae App / Trae CLI 登录（自动读），也可面板加令牌 | 积分 | ✅ | **北京时间** |
 | 豆包 | 登录 Cookie（面板「配置 Cookie」，或从本机豆包/浏览器读） | 额度 | ✅ | **北京时间** |
 | 华为 CodeArts | 浏览器登录（点一下授权，自动拿 AK/SK；也可手填） | 积分 | ✅ | **北京时间** |
@@ -190,13 +189,11 @@ node bin/dsh-checkin-all.js unset lingxi   # 删除某个服务的手动凭据�
 ### 不依赖 DSH 常驻：挂到系统 crontab
 
 ```cron
-0 9 * * * /usr/local/bin/node /Users/wf/dsh/dsh-checkin-all/bin/dsh-checkin-all.js cron >> ~/.dsh/dsh-checkin-all/cron.log 2>&1
+5 10 * * * /usr/local/bin/node /path/to/dsh-checkin-all/bin/dsh-checkin-all.js cron >> ~/.dsh/dsh-checkin-all/cron.log 2>&1
 ```
 
-`cron` 是静默模式：今天签过了就什么都不做，只在真签的时候输出一行。
-
-> 注意：cron 的时间是**本机时区**，但插件判断「今天」和签到窗口是**北京时间**。
-> 本机在美国时，想在北京时间 09:00 签，cron 要写成本机对应的时刻（美西 = 前一天 17:00）。
+`cron` 每次执行一轮就退出。示例按机器使用北京时间编写，请替换成实际路径，并按机器时区换算执行时间。
+如果每天只跑一次且要签 Qoder，建议安排在**北京时间 10:05**。Windows 任务计划程序也适用。
 
 ## 在对话里
 
@@ -311,7 +308,7 @@ node bin/dsh-checkin-all.js set lingxi "<另一个 wps_sid>" --name 小号
 - **逐账号记账**：`state.json` 里每个服务多一份 `accounts`（每个账号最近一次的结果，key 稳定、改备注名不变）。
   面板详情里两个以上账号时每个账号一行。有账号没签上（不是「没这玩法 / 要重新登录」），
   定时器按失败退避后再签，直到都签上或当天放弃；已经签上的账号再签只会得到「今天已签」，不会重复领。
-- **本机 App 的登录 + 添加的账号一起签**：灵犀、DuMate、AStudio、Qoder、Trae 都会把本机 App 登着的账号也签上，
+- **本机 App 的登录 + 添加的账号一起签**：灵犀、DuMate、AStudio、Qoder（仅 macOS）、Trae 都会把本机 App 登着的账号也签上，
   同一个账号（同一个 sid / accountId / 用户 id）自动去重。
 - **同一个服务同一时刻只跑一次**：定时器、面板按钮、AI 工具同时要签，后来的直接等前一次的结果；
   终端里的 `dsh-checkin-all` 命令也在签，就等它签完（锁文件 `~/.dsh/dsh-checkin-all/locks/`）。
@@ -496,50 +493,37 @@ ssoSessionId=<ssoSessionId>; sso_sessionid=<ssoSessionId>; account_id=<accountId
 
 ### Qoder
 
-Qoder 的「签到」= **每日领取 CLAIM_BENEFIT 赠送积分**，与 Qoder 桌面端「用量面板」的领取链路一致
-（`lib/providers/qoder.js`）：
+[Qoder 签到](lib/providers/qoder.js)领取用量面板的每日赠送积分（`CLAIM_BENEFIT`）。**每天北京时间 10:00 开始新一轮。** 全局或单独设置的自动签到时间早于 10:00 时，DSH 会等到 10:00 再签。设置在 10:00 之后的时间保持不变。
 
+- 10:00 前手动签到、运行 CLI 或系统计划任务，会显示「未到轮次」（`not_yet`）。插件不发领取请求，不记为今天已签。开启自动签到的 DSH 会在到点后检查。
+- 10:00 后如果列表里仍只有上一轮活动，DSH 会稍后重试。已签的账号不会挡住其他账号重试。旧版误记在今天 10:00 前的成功记录有明确时间戳时，也不会挡住新一轮。
+- 单独运行的命令不会常驻等待。只用系统计划任务时，请安排在北京时间 10:00 之后运行。
+
+#### 配置账号
+
+**Windows 和 Linux 需要个人访问令牌（PAT）。** 插件在这两个系统上无法直接使用桌面 App 登录。macOS 支持读取本机 Qoder App 登录（国内版优先），也可以添加其他账号的 PAT。
+
+1. 登录 Qoder 网页版，在[国内版](https://qoder.cn/account/integrations)或[海外版](https://qoder.com/account/integrations)的集成页面创建 PAT。
+2. 在签到面板选择「Qoder → 配置令牌」，选择对应区域，粘贴 PAT，点「添加令牌」。支持多个账号。插件会先验证，再保存到 `~/.dsh/dsh-checkin-all/secrets.json`。
+3. 用命令行时可先运行 `dsh-checkin-all checkin qoder --dry` 查看识别到的账号数。干跑不联网验证令牌，也不领取积分。
+
+#### 用环境变量运行
+
+如果已为 [Qoder 国内版 CLI](https://docs.qoder.cn/cli/authentication) 或[海外版 CLI](https://docs.qoder.com/zh/cli/authentication) 配置了 PAT，可以让插件使用同一进程环境里的令牌。
+
+| 区域 | 令牌变量 |
+| --- | --- |
+| 国内版 | `QODERCN_PERSONAL_ACCESS_TOKEN` |
+| 海外版 | `QODER_PERSONAL_ACCESS_TOKEN` |
+
+默认关闭。需要时，在启动 DSH 或命令行的环境中设置 `DSH_CHECKIN_ALL_QODER_ENV=1`。例如，已配置上述令牌变量的 PowerShell 窗口可以运行以下命令。
+
+```powershell
+$env:DSH_CHECKIN_ALL_QODER_ENV = '1'
+dsh-checkin-all checkin qoder --dry
 ```
-POST {openApi}/api/v1/jobToken/exchange         PAT 换短期 jobToken
-GET  {openApi}/sash/api/v1/me/campaigns         找当天的 CLAIM_BENEFIT 活动
-POST {openApi}/sash/api/v1/me/campaigns/{id}/claim   幂等领取（重复返回 replayed）
-```
 
-- 国内版 `https://openapi.qoder.com.cn`，国际版 `https://openapi.qoder.sh`
-- 凭据有两条路，**优先用本机 Qoder App 的登录**（零配置）：
-  1. 本机 Qoder 桌面 App 登录态（国内版优先，国际版兜底）：
-     - 国内版：`<App Support>/com.qodercn.app.stable/auth.v1.dat`，密钥在钥匙串「Qoder CN App Safe Storage」
-     - 国际版：`<App Support>/com.qoder.app.stable/auth.v1.dat`，密钥在钥匙串「Qoder App Safe Storage」
-
-     （Electron safeStorage）解出来直接当 token 用；`authenticationContext` 里是 `openapi.qoder.sh` 就走国际版
-  2. 个人访问令牌（PAT）：面板里填，存 `~/.dsh/dsh-checkin-all/secrets.json`（0600），
-     会先打 `exchange` 接口验真再落盘
-- 「今天」按**北京时间**算
-
-#### ⚠️ 自动签到时间会自动对齐到 10:00
-
-Qoder 的每日活动是 **10:00 → 次日 09:59** 一轮。在 10:00 之前看到的还是**上一轮**：
-如果按全局的 09:00 去签，会读到「已领」（其实是昨天那轮的），于是把当天标成已完成，
-10:00 新一轮出来后再也不会重试 —— 这正是以前「手动能签、自动签不上」的原因。
-
-现在两处都改了：
-
-- `PROVIDER_EARLIEST_TIME` 把 qoder 的最早签到时间抬到 **10:00**（你手动设过更早的时间则以你的为准）
-- 「还没到轮次」（`not_yet`）**不占用当天记录**，只做退避重试，到点自然会签上
-
-**获取 PAT**：令牌在 **Qoder 网页版**创建，**不在桌面 App 里**（App 里翻不到，这是最容易卡住的地方）：
-
-1. 浏览器登录 Qoder
-2. 打开 <https://qoder.com/account/integrations>（海外版）或 <https://qoder.com.cn/account/integrations>（国内版）
-3. 点「创建令牌」，复制 —— 以 `pt-` 开头，**只显示一次**
-
-旧版页面可能在「设置 → API 令牌」或「账号 → 集成」下面。
-
-拿到后粘贴到面板「Qoder 令牌」卡片（点卡片头部的「配置令牌」），选区域（国内/海外）、可加备注名，点「添加令牌」——插件会先打 `exchange` 接口验真再落盘。也支持多个令牌（多账号）。
-
-> 注意：dsh-model 的 Qoder 签到**只支持 PAT**，它不会去读 Qoder 桌面 App。
-> 本插件多了一条路：本机 Qoder App 登录着就直接读（见上），不用创建令牌。
-
+环境变量里的账号在面板中只读，插件不会将这些令牌另存到文件。面板和环境变量中的相同 PAT 只使用一次，优先使用面板配置的区域。Windows 计划任务需在任务运行的账号和环境中配置变量。
 
 ### Trae
 
@@ -834,6 +818,7 @@ ssh vps 'bash /opt/dsh-checkin-all/scripts/deploy-vps.sh /opt/dsh-checkin-all'
 | `DUMATE_DATA_DIR` | DuMate 数据目录（默认 `~/Library/Application Support/qianfan-desktop-app`） |
 | `ASTUDIO_DATA_DIR` | AStudio 用户数据目录（默认 `~/.acode/acode/userdata`） |
 | `ASTUDIO_VERSION` | AStudio 版本号（默认自动读 App 的版本，读不到用 `3.5.5`） |
+| `DSH_CHECKIN_ALL_QODER_ENV` | 设为 `1` 后允许使用 [Qoder 的 PAT 环境变量](#qoder)，默认关闭 |
 | `DSH_CHECKIN_ALL_READONLY` | `1` = 不刷新 refresh token |
 | `DSH_CHECKIN_ALL_HOME` | 插件自己的状态目录（默认 `~/.dsh/dsh-checkin-all`） |
 
@@ -870,6 +855,7 @@ node --test "test/*.test.js"
 - [@holyhigh-dodo10901](https://github.com/holyhigh-dodo10901)：支持 Qoder 国内版（CN）客户端的登录态识别（[#1](https://github.com/AIcivilization/dsh-checkin-all/pull/1)）
 - [@lingkai0123](https://github.com/lingkai0123)：定位「设置 → 自动签到」页面空白的根因，并给出修复方案（[#2](https://github.com/AIcivilization/dsh-checkin-all/issues/2)）
 - [@ink1453](https://github.com/ink1453)：修复 MiniMax Code 签到 HTTP 400/401——补上网关签名头、处理 307 丢 token、厘清区域账号结论（[#3](https://github.com/AIcivilization/dsh-checkin-all/pull/3)）
+- [@appllove](https://github.com/appllove) 定位了 Windows 上 Qoder 桌面登录识别问题（[#4](https://github.com/AIcivilization/dsh-checkin-all/issues/4)），复现了换轮前误记「今天已签」的情况并提出修复方案（[#5](https://github.com/AIcivilization/dsh-checkin-all/issues/5)）。
 
 欢迎提 Issue 和 PR。
 

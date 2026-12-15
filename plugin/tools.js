@@ -45,7 +45,7 @@ function loginHint(id) {
   if (id === 'minimax') return '（要登录的话说「MiniMax 登录」，我会给一个设备码）'
   if (id === 'xiaohuanxiong' || id === 'teleagent') return '（点面板上的「登录」，会弹一个浏览器窗口让你自己登；登完自动保存）'
   if (id === 'codearts' || id === 'buddy') return '（点面板上的「登录」，在浏览器里授权一次）'
-  if (id === 'qoder') return '（点面板上的「配置令牌」，粘 Qoder 的登录态）'
+  if (id === 'qoder') return '（点面板上的「配置令牌」，添加 Qoder 个人访问令牌）'
   if (id === 'doubao') return '（点面板上的「配置 Cookie」）'
   return '（在面板上「配置凭据」，或在对应 App 里登录一次）'
 }
@@ -54,7 +54,7 @@ function loginHint(id) {
 function providerLine(meta, account, state, cfg) {
   const bits = [
     `${meta.name}（${meta.id}）`,
-    account && account.loggedIn ? `已登录` : '未登录',
+    account && account.loggedIn ? '已登录' : account?.label || '未登录',
     cfg && cfg.enabled ? `每天 ${cfg.time}` : '自动签到已关闭',
     `连续 ${state.streak || 0} 天`,
   ]

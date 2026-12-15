@@ -437,6 +437,19 @@ test('/credential GET 脱敏返回，POST/DELETE 需自定义头', async () => {
   }
 })
 
+test('/qoder 环境变量账号只显示来源与区域，不返回令牌', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-qoder-env-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const env = { HOME: dir, DSH_CHECKIN_ALL_QODER_ENV: '1', QODERCN_PERSONAL_ACCESS_TOKEN: 'test-cn-pat' }
+  await withServer(async (base) => {
+    const data = await (await fetch(`${base}/qoder`)).json()
+    assert.equal(data.qoders.length, 1)
+    assert.equal(data.qoders[0].region, 'cn')
+    assert.equal(data.qoders[0].fromEnv, true)
+    assert.doesNotMatch(JSON.stringify(data), /test-cn-pat/)
+  }, { env })
+})
+
 test('/qoder GET 列表脱敏，POST 无效 PAT 返回错误', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'dshmm-qoder-'))
   const env = { ...process.env, HOME: dir, DSH_CHECKIN_ALL_HOME: join(dir, 'plugin') }
