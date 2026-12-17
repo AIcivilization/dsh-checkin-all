@@ -10,7 +10,7 @@
 
 **签到 / 自动签到 / 每日签到 / 打卡 / 领积分 / 多账号 / DIY 自定义签到 / DeepSeek Harness 插件**
 
-每天自动给 **MiniMax Code**、**WPS 灵犀**、**百度 DuMate（搭子）**、**AStudio（星火）**、**Qoder**、**Trae**、**豆包**、**华为 CodeArts**、**腾讯 WorkBuddy**、**商汤小浣熊**、**天翼 AI（TeleAgent）** 签到领积分。
+每天自动给 **MiniMax Code**、**WPS 灵犀**、**百度 DuMate（搭子）**、**AStudio（星火）**、**Qoder**、**Trae**、**豆包**、**华为 CodeArts**、**腾讯 WorkBuddy**（国内版 / 国际版）、**商汤小浣熊**、**天翼 AI（TeleAgent）** 签到领积分。
 
 **没在列表里的服务，可以自己 DIY 签到**——面板点「＋ 添加签到服务」，让 DSH 的 AI 帮你查接口，或直接贴一份 JSON，导入就变成新卡片。
 
@@ -24,7 +24,7 @@
 
 ## 三个重点能力
 
-### 1. 内置 13 个服务，开箱即用
+### 1. 内置 14 个服务，开箱即用
 
 各服务的登录方式见下方「支持的服务」。Windows 和 Linux 上使用 [Qoder](#qoder) 需要个人访问令牌（PAT）。
 
@@ -86,7 +86,7 @@ node bin/dsh-checkin-all.js set lingxi "<sid>" --name 小号
 
 **本机 App 登录的账号和面板添加的账号可以一起签。** 例如在 macOS 上，面板添加第二个 Qoder 账号后，本机 Qoder App 登录的账号仍会参与签到。
 
-支持多账号的：灵犀、DuMate、AStudio、Qoder、Trae、豆包、CodeArts、WorkBuddy、小浣熊、TeleAgent、OfficeAce，以及**所有 DIY 的自定义服务**。
+支持多账号的：灵犀、DuMate、AStudio、Qoder、Trae、豆包、CodeArts、WorkBuddy（国内版 / 国际版）、小浣熊、TeleAgent、OfficeAce，以及**所有 DIY 的自定义服务**。
 （MiniMax 例外：凭据是 App 的 OAuth 文件且 refresh token 一次性，不适合多账号。）
 
 ## 支持的服务
@@ -101,7 +101,8 @@ node bin/dsh-checkin-all.js set lingxi "<sid>" --name 小号
 | Trae | 本机 Trae App / Trae CLI 登录（自动读），也可面板加令牌 | 积分 | ✅ | **北京时间** |
 | 豆包 | 登录 Cookie（面板「配置 Cookie」，或从本机豆包/浏览器读） | 额度 | ✅ | **北京时间** |
 | 华为 CodeArts | 浏览器登录（点一下授权，自动拿 AK/SK；也可手填） | 积分 | ✅ | **北京时间** |
-| 腾讯 WorkBuddy | 浏览器登录（点一下授权；也可手贴 token） | 积分 | ✅ | **北京时间** |
+| 腾讯 WorkBuddy | 浏览器登录（点一下授权，打开国内版授权页；也可手贴 token） | 积分 | ✅ | **北京时间** |
+| 腾讯 WorkBuddy 国际版 | 浏览器登录（点一下授权，打开国际版 `workbuddy.ai` 授权页；也可手贴 token） | 积分 | ✅ | **北京时间** |
 | 商汤小浣熊 | 点「登录」弹一个独立浏览器窗口，自己登录即自动取 token（也可手贴 Cookie） | 积分 | ✅ | **北京时间** |
 | 天翼 AI（TeleAgent） | 点「登录」弹一个独立浏览器窗口，自己登录即自动取 token（也可手贴 operationToken） | 积分 | ✅ | **北京时间** |
 | OfficeAce（华为云，实验） | 点「登录」用华为云账号在浏览器里登录（每登一次加一个账号） | 积分 | ✅ | **北京时间** |
@@ -206,11 +207,11 @@ node bin/dsh-checkin-all.js unset lingxi   # 删除某个服务的手动凭据�
 
 命令：`/checkin 状态｜签到 [服务]｜时间 09:00｜开启｜关闭｜登录`（`/minimax` 是别名）
 
-服务名：`minimax`（MiniMax Code）/ `lingxi`（WPS 灵犀）/ `dumate`（百度 DuMate）/ `astudio`（AStudio）/ `qoder`（Qoder）/ `trae`（Trae）/ `doubao`（豆包）/ `codearts`（华为 CodeArts）/ `buddy`（腾讯 WorkBuddy）/ `xiaohuanxiong`（商汤小浣熊）/ `teleagent`（天翼 AI）
+服务名：`minimax`（MiniMax Code）/ `lingxi`（WPS 灵犀）/ `dumate`（百度 DuMate）/ `astudio`（AStudio）/ `qoder`（Qoder）/ `trae`（Trae）/ `doubao`（豆包）/ `codearts`（华为 CodeArts）/ `buddy`（腾讯 WorkBuddy）/ `buddy-intl`（腾讯 WorkBuddy 国际版）/ `xiaohuanxiong`（商汤小浣熊）/ `teleagent`（天翼 AI）
 
 ## 加新的签到服务（不写代码）
 
-内置 13 个服务，但外面还有一堆能签到的站点。面板底部有个 **「＋ 添加签到服务」**，
+内置 14 个服务，但外面还有一堆能签到的站点。面板底部有个 **「＋ 添加签到服务」**，
 点开有两条路：
 
 ### 方式一：让 DSH 的 AI 帮你做（推荐）
@@ -318,7 +319,7 @@ node bin/dsh-checkin-all.js set lingxi "<另一个 wps_sid>" --name 小号
 - **凭据 / 记账 / 设置文件读改写整段加锁**（进程内排队 + 跨进程锁文件）：续期写回、面板加账号、
   几个服务同时记账都不会互相覆盖。`secrets.json` 万一被改坏，会拒绝写入而不是当成空的把账号全清掉。
 
-支持多账号的：灵犀、DuMate、AStudio、Qoder、Trae、豆包、CodeArts、WorkBuddy、小浣熊、TeleAgent、OfficeAce。
+支持多账号的：灵犀、DuMate、AStudio、Qoder、Trae、豆包、CodeArts、WorkBuddy、WorkBuddy 国际版、小浣熊、TeleAgent、OfficeAce。
 **MiniMax 例外**——它的凭据是 App 里的 OAuth 文件（`~/.minimax/auth/`），
 天然只有一份，且 refresh token 一次性，不适合手动塞多份 token。
 
@@ -626,17 +627,20 @@ POST .../v1/ops/confirm {"campaignId":"1"}                                      
 4. 拿到 token 后查 `GET /v2/plugin/login/account?state=` 补 user_id / enterprise_id
 5. 写进 `secrets.json` 的 `manual.buddy.accounts[]`
 
-两个产品线各自独立：国内版（`copilot.tencent.com`）填 `region: cn`，
-国际版 WorkBuddy（`www.workbuddy.ai`）填 `region: intl`。命令行：
+两个产品线各自注册成独立服务：国内版（`copilot.tencent.com`）是 `buddy`，填 `region: cn`；
+国际版 WorkBuddy（`www.workbuddy.ai`）是 `buddy-intl`，填 `region: intl`。
+两张卡片各自登录：点国内版的「登录」打开 `copilot.tencent.com` 授权页，点国际版的「登录」打开
+`www.workbuddy.ai` 授权页，互不干扰。凭据都存在 `manual.buddy.accounts[]`，按 `region` 分给两张卡片。命令行：
 
 ```bash
 node bin/dsh-checkin-all.js login buddy          # 国内版
-node bin/dsh-checkin-all.js login buddy intl     # 国际版
+node bin/dsh-checkin-all.js login buddy-intl     # 国际版（等价于老写法 login buddy intl）
 ```
 
-### 腾讯 WorkBuddy
+### 腾讯 WorkBuddy（国内版 / 国际版）
 
-腾讯 WorkBuddy 的每日领取（`lib/providers/buddy.js`）。
+腾讯 WorkBuddy 的每日领取（`lib/providers/buddy.js`）。国内版注册为 `buddy`，国际版注册为 `buddy-intl`，
+协议相同，只是 endpoint / apiDomain / productCode / User-Agent 不同。
 
 > 对外统一叫 **WorkBuddy**。底层有两个产品线，技术标识 `productCode` 分别是
 > `codebuddy`（国内版）和 `workbuddy`（国际版）—— 那是发给服务端的，不能改。
@@ -647,22 +651,22 @@ POST {endpoint}/v2/billing/meter/daily-checkin             领取
 POST {endpoint}/v2/billing/meter/get-user-resource         余额
 ```
 
-- 国内版 `https://copilot.tencent.com`（有签到）；国际版 WorkBuddy `https://www.workbuddy.ai`
-  **只有模型接入、没有签到**（上游能力表就是空的）
+- 国内版 `https://copilot.tencent.com`（`buddy`）；国际版 `https://www.workbuddy.ai`（`buddy-intl`），
+  两边都走上面这三个接口，登录也各用各的授权页
 - 认证是一串头，少一个服务端只回 401 HTML（很难看出原因）：
   ```
   Authorization: Bearer <access_token>
-  X-Domain: copilot.tencent.com
+  X-Domain: copilot.tencent.com        # 国际版是 www.workbuddy.ai
   X-Product: SaaS
-  X-Product-Code: codebuddy
+  X-Product-Code: codebuddy            # 国际版是 workbuddy
   X-User-Id / X-Enterprise-Id / X-Tenant-Id   有就带
-  User-Agent: CodeBuddyIDE/1.106.1
+  User-Agent: CodeBuddyIDE/1.106.1     # 国际版是 WorkBuddy/5.5.2 ...
   ```
 - 错误码：`10001`/`1001` = 今天已领；`1002` = 无资格；`1003` = 活动结束（后两个按 `no_task` 处理，不当故障重试）
-- 支持多个 token（多账号），存 `manual.buddy.accounts[]`
+- 支持多个 token（多账号），存 `manual.buddy.accounts[]`（`region` 区分国内 / 国际，两张卡片各读各的）
 
 > **没做的渠道**：dsh-free-model 里另有 LobsterAI、Loomy、ZCode、Cline、Gemini，
-> 但 Cline / Gemini / WorkBuddy 国际版**本身没有每日领取**（只有余额或额度查询），
+> 但 Cline / Gemini **本身没有每日领取**（只有余额或额度查询），
 > 另外三个需要另外的账号体系（有道 / 讯飞微信 / 智谱），本机没有登录态，没做。
 > （Raccoon 就是下面的「商汤小浣熊」，已经做了。）
 
@@ -841,7 +845,7 @@ node --test "test/*.test.js"
 
 **服务**
 `MiniMax Code` `WPS 灵犀` `百度 DuMate` `搭子` `AStudio` `星火` `Qoder` `Trae` `豆包`
-`华为 CodeArts` `华为云` `OfficeAce` `腾讯 WorkBuddy` `CodeBuddy` `商汤小浣熊` `小浣熊` `xiaohuanxiong`
+`华为 CodeArts` `华为云` `OfficeAce` `腾讯 WorkBuddy` `WorkBuddy 国际版` `workbuddy.ai` `CodeBuddy` `商汤小浣熊` `小浣熊` `xiaohuanxiong`
 `天翼 AI` `TeleAgent` `teleagent` `agent.teleai.com.cn`
 
 **技术**

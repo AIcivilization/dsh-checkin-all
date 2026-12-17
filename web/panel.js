@@ -362,15 +362,16 @@ function renderDetail() {
     ? `${new Date(last.at).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })} · ${last.message || last.outcome}`
     : ''
 
-  const canLogin = ['minimax', 'codearts', 'buddy', 'xiaohuanxiong', 'teleagent', 'officeace', 'epic'].includes(p.id)
+  const canLogin = ['minimax', 'codearts', 'buddy', 'buddy-intl', 'xiaohuanxiong', 'teleagent', 'officeace', 'epic'].includes(p.id)
   // 浏览器授权式登录（没有设备码，弹窗里只显示「等待浏览器授权」）
-  const browserLogin = p.id === 'codearts' || p.id === 'buddy' || p.id === 'officeace' || WINDOW_LOGIN_IDS.includes(p.id)
+  const browserLogin = p.id === 'codearts' || p.id === 'buddy' || p.id === 'buddy-intl' || p.id === 'officeace' || WINDOW_LOGIN_IDS.includes(p.id)
   // 支持手动配置凭据的服务
   const canManual = ['lingxi', 'dumate', 'astudio', 'trae', 'codearts', 'xiaohuanxiong', 'teleagent'].includes(p.id)
   // 只能登录、不能手填凭据，但也有多个账号要列出来（可删）
   const listOnly = p.id === 'officeace' || p.id === 'epic'
   const isDoubao = p.id === 'doubao'
-  const isBuddy = p.id === 'buddy'
+  const isBuddy = p.id === 'buddy' || p.id === 'buddy-intl'
+  const isBuddyIntl = p.id === 'buddy-intl'
   const isQoder = p.id === 'qoder'
   // Epic 免费游戏：不签到、不攒分，主角是「本周免费游戏」列表
   const isEpic = p.id === 'epic'
@@ -392,7 +393,7 @@ function renderDetail() {
             <input type="checkbox" id="p-epic-show" checked><span class="track"><span class="knob"></span></span>
           </label>` : ''}</h2>
         <div class="head-actions">
-          ${canLogin && (!account.loggedIn || expiredNow || p.id === 'buddy' || p.id === 'epic' || WINDOW_LOGIN_IDS.includes(p.id)) ? `<button class="btn tiny" id="btn-login">${p.id === 'epic' && account.linked ? '再加一个账号' : '登录'}</button>` : ''}
+          ${canLogin && (!account.loggedIn || expiredNow || isBuddy || p.id === 'epic' || WINDOW_LOGIN_IDS.includes(p.id)) ? `<button class="btn tiny" id="btn-login">${p.id === 'epic' && account.linked ? '再加一个账号' : '登录'}</button>` : ''}
           ${canManual ? '<button class="btn tiny" id="btn-cred">配置凭据</button>' : ''}
           ${isQoder ? '<button class="btn tiny" id="btn-qoder">配置令牌</button>' : ''}
           ${isDoubao ? '<button class="btn tiny" id="btn-doubao">配置 Cookie</button>' : ''}
@@ -499,22 +500,17 @@ function renderDetail() {
     ` : ''}
 
     ${isBuddy ? `
-    <section class="card" id="buddy-card">
-      <div class="card-head"><h2>WorkBuddy 账号</h2><span class="hint" id="buddy-status"></span></div>
+    <section class="card" id="buddy-card" data-region="${isBuddyIntl ? 'intl' : 'cn'}">
+      <div class="card-head"><h2>${isBuddyIntl ? 'WorkBuddy 国际版账号' : 'WorkBuddy 账号'}</h2><span class="hint" id="buddy-status"></span></div>
       <div class="field">
-        <p class="hint"><b>国内版</b>（copilot.tencent.com）有每日领取；<b>国际版</b>（workbuddy.ai）目前只有模型接入，没有签到。
-          令牌获取：登录对应站点后，打开开发者工具 → 网络 → 任意 API 请求，从请求头里复制 <code>Authorization</code> 的 <code>Bearer</code> 后面那串。</p>
+        <p class="hint">${isBuddyIntl
+          ? '当前是<b>国际版</b>（www.workbuddy.ai）：点上面的「登录」会打开国际版授权页。'
+          : '当前是<b>国内版</b>（copilot.tencent.com）：点上面的「登录」会打开国内版授权页。'}
+          也可以手动粘贴：登录对应站点后，打开开发者工具 → 网络 → 任意 API 请求，从请求头里复制 <code>Authorization</code> 的 <code>Bearer</code> 后面那串。</p>
       </div>
       <div class="field">
         <label for="buddy-token">access_token</label>
         <textarea id="buddy-token" rows="2" placeholder="Bearer 后面那串"></textarea>
-      </div>
-      <div class="field">
-        <label for="buddy-region">产品线</label>
-        <select id="buddy-region">
-          <option value="cn">国内版（有签到）</option>
-          <option value="intl">国际版（无签到）</option>
-        </select>
       </div>
       <div class="field">
         <label for="buddy-name">备注名（可选）</label>
@@ -704,21 +700,28 @@ async function addDoubaoCookie() {
   }
 }
 
-/** 加载 WorkBuddy 账号列表 */
+/** 当前 WorkBuddy 卡片对应的产品线（cn 国内版 / intl 国际版） */
+function buddyCardRegion() {
+  const card = $('#buddy-card')
+  return (card && card.dataset.region) === 'intl' ? 'intl' : 'cn'
+}
+
+/** 加载 WorkBuddy 账号列表（只看当前卡片的产品线） */
 async function loadBuddyList() {
   const box = $('#buddy-list')
   const status = $('#buddy-status')
   if (!box) return
   try {
-    const r = await api('/buddy')
+    const region = buddyCardRegion()
+    const r = await api(`/buddy?region=${encodeURIComponent(region)}`)
     if (!r.ok) { box.innerHTML = `<span class="muted">${esc(r.message || '读取失败')}</span>`; return }
     const list = r.accounts || []
     if (status) status.textContent = list.length ? `已配置 ${list.length} 个账号` : '未配置'
     if (!list.length) { box.innerHTML = '<span class="muted">还没有配置账号</span>'; return }
-    box.innerHTML = list.map((a, i) => `
+    box.innerHTML = list.map((a) => `
       <div class="row">
         <span class="label">${esc(a.name || (a.region === 'intl' ? '国际版' : '国内版'))}</span>
-        <span class="value"><button class="btn tiny" data-buddy-del="${i}">删除</button></span>
+        <span class="value"><button class="btn tiny" data-buddy-del="${a.index}">删除</button></span>
       </div>`).join('')
     for (const btn of box.querySelectorAll('[data-buddy-del]')) {
       btn.onclick = () => removeBuddyAccount(Number(btn.dataset.buddyDel))
@@ -732,7 +735,7 @@ async function loadBuddyList() {
 async function addBuddyAccount() {
   const msg = $('#buddy-msg')
   const token = $('#buddy-token').value.trim()
-  const region = $('#buddy-region').value
+  const region = buddyCardRegion()
   const name = $('#buddy-name').value.trim()
   if (!token) { if (msg) msg.textContent = '请输入 access_token'; return }
   try {
@@ -751,11 +754,12 @@ async function addBuddyAccount() {
   }
 }
 
-/** 删除 WorkBuddy 账号（按索引） */
+/** 删除 WorkBuddy 账号（按 accounts[] 真实下标，带 region 防误删） */
 async function removeBuddyAccount(index) {
   const msg = $('#buddy-msg')
   try {
-    const r = await api(`/buddy?index=${index}`, { method: 'DELETE' })
+    const region = buddyCardRegion()
+    const r = await api(`/buddy?index=${index}&region=${encodeURIComponent(region)}`, { method: 'DELETE' })
     if (r.ok) {
       if (msg) { msg.textContent = '已删除'; setTimeout(() => { if (msg) msg.textContent = '' }, 2500) }
       loadBuddyList()
@@ -1537,8 +1541,8 @@ async function startLogin(id, opts = {}) {
   hideBanner()
   loginTarget = id
   try {
-    // WorkBuddy 要带 region（国内版 / 国际版）
-    const region = id === 'buddy' ? (($('#buddy-region') && $('#buddy-region').value) || 'cn') : undefined
+    // WorkBuddy：国内版卡片登录国内授权页，国际版卡片登录国际授权页
+    const region = id === 'buddy-intl' ? 'intl' : id === 'buddy' ? 'cn' : undefined
     // Epic 已经登录过一个号：这次是加第二个号，让插件开一个不带旧登录的干净窗口
     const epicAdding = id === 'epic' && Boolean(providerOf('epic') && providerOf('epic').account && providerOf('epic').account.linked)
     const qs = (region ? `&region=${encodeURIComponent(region)}` : '') + (epicAdding ? '&clean=1' : '')
@@ -1557,9 +1561,10 @@ async function startLogin(id, opts = {}) {
     if (copyBtn) copyBtn.style.display = isBrowserLogin ? 'none' : ''
     $('#login-code').textContent = info.userCode || ''
     $('#login-link').href = info.verificationUriComplete || info.verificationUri
+    const buddyLoginLabel = id === 'buddy-intl' ? '打开 WorkBuddy 国际版登录页 ↗' : '打开 WorkBuddy 登录页 ↗'
     $('#login-link').textContent = !isBrowserLogin
       ? (info.verificationUriComplete || info.verificationUri)
-      : (id === 'buddy' ? '打开 WorkBuddy 登录页 ↗' : '打开华为云登录页 ↗')
+      : (id === 'buddy' || id === 'buddy-intl' ? buddyLoginLabel : '打开华为云登录页 ↗')
     // 独立窗口登录走的是插件自己开的那个窗口：给个官网链接反而误导（那边登录我们读不到 cookie）
     const isWindowLogin = WINDOW_LOGIN_IDS.includes(id)
     $('#login-link').style.display = isWindowLogin ? 'none' : ''
@@ -1572,7 +1577,7 @@ async function startLogin(id, opts = {}) {
           + `登录成功后窗口会自动关掉、凭据自动保存（${mins} 分钟内有效）。`
         $('#login-status').textContent = '等待你在那个窗口里登录…'
       } else {
-        const site = id === 'buddy' ? 'WorkBuddy 登录页' : '华为云登录页'
+        const site = id === 'buddy' ? 'WorkBuddy 登录页' : id === 'buddy-intl' ? 'WorkBuddy 国际版登录页' : '华为云登录页'
         $('#login-hint').textContent = info.opened
           ? `已在浏览器打开${site}。在那里登录并同意授权，这个窗口会自动完成（${mins} 分钟内有效）。`
           : `浏览器没自动打开的话，点下面的链接登录并授权（${mins} 分钟内有效）。`
@@ -1642,7 +1647,7 @@ async function startLogin(id, opts = {}) {
         const r = await api(`/login/wait?id=${encodeURIComponent(id)}${qs}`, { method: 'POST' })
         if (r.ok) {
           $('#login').classList.add('hidden')
-          const who = id === 'buddy' ? 'WorkBuddy' : id === 'codearts' ? 'CodeArts' : id === 'officeace' ? 'OfficeAce' : (WINDOW_LOGIN_LABEL[id] || '服务')
+          const who = id === 'buddy' ? 'WorkBuddy' : id === 'buddy-intl' ? 'WorkBuddy 国际版' : id === 'codearts' ? 'CodeArts' : id === 'officeace' ? 'OfficeAce' : (WINDOW_LOGIN_LABEL[id] || '服务')
           banner(`${who} 登录成功，凭据已保存`, 'ok')
           await refresh()
         } else {

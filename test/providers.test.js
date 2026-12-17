@@ -118,11 +118,11 @@ test('灵犀从任务列表里挑出签到任务', () => {
   assert.equal(pickDailyTask(null), null)
 })
 
-test('注册表里有十三个服务，元信息齐全', () => {
+test('注册表里有十四个服务，元信息齐全', () => {
   const providers = createProviders({ log: () => {} })
-  assert.deepEqual(providers.ids(), ['minimax', 'lingxi', 'dumate', 'astudio', 'qoder', 'trae', 'doubao', 'codearts', 'buddy', 'xiaohuanxiong', 'teleagent', 'officeace', 'epic'])
+  assert.deepEqual(providers.ids(), ['minimax', 'lingxi', 'dumate', 'astudio', 'qoder', 'trae', 'doubao', 'codearts', 'buddy', 'buddy-intl', 'xiaohuanxiong', 'teleagent', 'officeace', 'epic'])
   const meta = providers.meta()
-  assert.equal(meta.length, 13)
+  assert.equal(meta.length, 14)
   const lingxi = meta.find(m => m.id === 'lingxi')
   assert.equal(lingxi.name, 'WPS 灵犀')
   assert.equal(lingxi.timeZoneMode, 'fixed')
@@ -160,6 +160,11 @@ test('注册表里有十三个服务，元信息齐全', () => {
   assert.equal(buddy.short, 'WorkBuddy')
   assert.equal(buddy.timeZoneMode, 'fixed')
   assert.equal(buddy.unit, '积分')
+  const buddyIntl = meta.find(m => m.id === 'buddy-intl')
+  assert.equal(buddyIntl.name, '腾讯 WorkBuddy 国际版')
+  assert.equal(buddyIntl.short, 'WorkBuddy 国际版')
+  assert.equal(buddyIntl.timeZoneMode, 'fixed')
+  assert.equal(buddyIntl.unit, '积分')
 })
 
 test('每个服务单独设置：没写就跟全局', () => {
@@ -921,6 +926,87 @@ test('CodeBuddy 两个产品线的登录身份不同', () => {
   assert.ok(cn.appendSessionParams && intl.appendSessionParams)
 })
 
+test('WorkBuddy 国内版 / 国际版是两个服务，登录各弹各的授权页', async () => {
+  const { createBuddyProvider } = await import('../lib/providers/buddy.js')
+  const realFetch = globalThis.fetch
+  const requested = []
+  globalThis.fetch = async (url, init = {}) => {
+    requested.push({ url: String(url), headers: init.headers || {} })
+    const intl = String(url).startsWith('https://www.workbuddy.ai')
+    const body = {
+      code: 0,
+      data: {
+        state: intl ? 'state-intl' : 'state-cn',
+        authUrl: intl
+          ? 'https://www.workbuddy.ai/login?platform=ide&state=state-intl'
+          : 'https://copilot.tencent.com/login?platform=ide&state=state-cn',
+      },
+    }
+    return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } })
+  }
+  try {
+    const cn = createBuddyProvider({ region: 'cn', opener: () => true })
+    const intl = createBuddyProvider({ region: 'intl', opener: () => true })
+    assert.equal(cn.id, 'buddy')
+    assert.equal(intl.id, 'buddy-intl')
+    assert.equal(cn.name, '腾讯 WorkBuddy')
+    assert.equal(intl.name, '腾讯 WorkBuddy 国际版')
+
+    const cnInfo = await cn.loginStart()
+    assert.equal(new URL(cnInfo.verificationUri).host, 'copilot.tencent.com')
+    assert.equal(new URL(cnInfo.verificationUri).searchParams.get('version'), '1.106.1')
+    const intlInfo = await intl.loginStart()
+    const intlUrl = new URL(intlInfo.verificationUri)
+    assert.equal(intlUrl.host, 'www.workbuddy.ai')
+    assert.equal(intlUrl.searchParams.get('version'), '5.5.2')
+    assert.ok(intlUrl.searchParams.get('loginSessionId'))
+
+    // 国内版打 copilot.tencent.com，国际版打 www.workbuddy.ai（X-Domain / X-Product-Code 也要对）
+    assert.equal(requested[0].url, 'https://copilot.tencent.com/v2/plugin/auth/state?platform=ide')
+    assert.equal(requested[0].headers['X-Domain'], 'copilot.tencent.com')
+    assert.equal(requested[1].url, 'https://www.workbuddy.ai/v2/plugin/auth/state?platform=ide')
+    assert.equal(requested[1].headers['X-Domain'], 'www.workbuddy.ai')
+    assert.equal(requested[1].headers['User-Agent'], BUDDY_PRODUCTS.intl.userAgent)
+  } finally {
+    globalThis.fetch = realFetch
+  }
+})
+
+test('WorkBuddy 国内版 / 国际版账号各自读取，互不串号', async () => {
+  const { createBuddyProvider } = await import('../lib/providers/buddy.js')
+  const home = await mkdtemp(join(tmpdir(), 'buddy-'))
+  try {
+    const env = { ...process.env, DSH_CHECKIN_ALL_HOME: home }
+    await writeFile(join(home, 'secrets.json'), JSON.stringify({
+      checkin: {
+        manual: {
+          buddy: {
+            accounts: [
+              { region: 'cn', access_token: 'tok-cn-12345678', name: '主号' },
+              { region: 'intl', access_token: 'tok-intl-87654321', name: '海外号' },
+            ],
+          },
+        },
+      },
+    }))
+    const cn = createBuddyProvider({ env })
+    const intl = createBuddyProvider({ env, region: 'intl' })
+    const cnAccounts = await cn.loadAccounts()
+    const intlAccounts = await intl.loadAccounts()
+    assert.equal(cnAccounts.length, 1)
+    assert.equal(cnAccounts[0].region, 'cn')
+    assert.equal(cnAccounts[0].label, '主号')
+    assert.equal(intlAccounts.length, 1)
+    assert.equal(intlAccounts[0].region, 'intl')
+    assert.equal(intlAccounts[0].label, '海外号')
+    const intlAccount = await intl.account()
+    assert.equal(intlAccount.loggedIn, true)
+    assert.match(intlAccount.detail, /国际版/)
+  } finally {
+    await rm(home, { recursive: true, force: true })
+  }
+})
+
 test('CodeBuddy 真实取 auth/state（端点在线时）', async () => {
   // 这条会打真实接口；网络不通就跳过，不让测试环境挂掉
   let r
@@ -1089,7 +1175,7 @@ test('自定义服务：导入后出现在卡片列表里', async () => {
 
   const providers = await createProvidersAsync({ log: () => {}, env })
   const meta = providers.meta()
-  assert.equal(meta.length, 14, '13 内置 + 1 自定义')
+  assert.equal(meta.length, 15, '14 内置 + 1 自定义')
   const card = meta.find(m => m.id === 'demoSite')
   assert.ok(card, '自定义卡片要出现')
   assert.equal(card.short, '演示')

@@ -44,7 +44,7 @@ function panelText(panel, unit = '分') {
 function loginHint(id) {
   if (id === 'minimax') return '（要登录的话说「MiniMax 登录」，我会给一个设备码）'
   if (id === 'xiaohuanxiong' || id === 'teleagent') return '（点面板上的「登录」，会弹一个浏览器窗口让你自己登；登完自动保存）'
-  if (id === 'codearts' || id === 'buddy') return '（点面板上的「登录」，在浏览器里授权一次）'
+  if (id === 'codearts' || id === 'buddy' || id === 'buddy-intl') return '（点面板上的「登录」，在浏览器里授权一次）'
   if (id === 'qoder') return '（点面板上的「配置令牌」，添加 Qoder 个人访问令牌）'
   if (id === 'doubao') return '（点面板上的「配置 Cookie」）'
   return '（在面板上「配置凭据」，或在对应 App 里登录一次）'
@@ -71,14 +71,14 @@ export async function buildToolDefinitions({ runner, scheduler, config, state, p
       name: 'minimax_checkin',
       description:
         '自动签到领积分：给所有已配置的服务签到（MiniMax Code、WPS 灵犀、百度 DuMate、AStudio、Qoder、' +
-        'Trae、豆包、华为 CodeArts、腾讯 WorkBuddy、商汤小浣熊、天翼 AI（TeleAgent）、OfficeAce（华为云），以及自定义服务）。' +
+        'Trae、豆包、华为 CodeArts、腾讯 WorkBuddy（含国际版）、商汤小浣熊、天翼 AI（TeleAgent）、OfficeAce（华为云），以及自定义服务）。' +
         '每个服务可以有多个账号，会逐个签、互不影响。' +
         '今天还没签就签，签过了就说已经签过。用户说「签到」「帮我领积分」时用它；不指定服务就全签。',
       parameters: params({
         provider: {
           type: 'string',
           enum: providerEnum(),
-          description: '只签某一个服务（minimax / lingxi / dumate / astudio / qoder / trae / doubao / codearts / buddy / xiaohuanxiong / teleagent / officeace）；不填就全签',
+          description: '只签某一个服务（minimax / lingxi / dumate / astudio / qoder / trae / doubao / codearts / buddy / buddy-intl / xiaohuanxiong / teleagent / officeace）；不填就全签',
         },
         dryRun: { type: 'boolean', description: '只看签到表、不真的领（默认 false）' },
       }),
@@ -107,7 +107,7 @@ export async function buildToolDefinitions({ runner, scheduler, config, state, p
       name: 'minimax_checkin_status',
       description:
         '查签到情况：每个服务（MiniMax Code、WPS 灵犀、DuMate、AStudio、Qoder、Trae、豆包、CodeArts、' +
-        'WorkBuddy、商汤小浣熊、天翼 AI（TeleAgent）、OfficeAce、自定义服务）的登录状态、连续签到天数、累计积分、本周签到表、下次自动签到时间。',
+        'WorkBuddy、WorkBuddy 国际版、商汤小浣熊、天翼 AI（TeleAgent）、OfficeAce、自定义服务）的登录状态、连续签到天数、累计积分、本周签到表、下次自动签到时间。',
       parameters: params({
         provider: {
           type: 'string',

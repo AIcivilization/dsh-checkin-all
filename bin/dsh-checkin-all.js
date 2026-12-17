@@ -3,12 +3,12 @@
 //
 //   dsh-checkin-all status              所有服务：登录状态 + 本周签到表 + 连续天数
 //   dsh-checkin-all checkin [服务]      立刻签到（--dry 只看不领）；不指定服务就全签
-//   dsh-checkin-all login [服务]        登录（minimax、epic 设备码 / codearts、buddy 浏览器授权 / xiaohuanxiong、teleagent 弹窗口自登）
+//   dsh-checkin-all login [服务]        登录（minimax、epic 设备码 / codearts、buddy、buddy-intl 浏览器授权 / xiaohuanxiong、teleagent 弹窗口自登）
 //   dsh-checkin-all time 08:30          改自动签到时间
 //   dsh-checkin-all on | off            开 / 关自动签到
 //   dsh-checkin-all cron                给系统 crontab 用的静默签到
 //
-// 服务名：minimax（MiniMax Code）/ lingxi（WPS 灵犀）/ dumate（百度 DuMate）/ astudio（AStudio）/ qoder（Qoder）/ trae（Trae）/ doubao（豆包）/ codearts（华为 CodeArts）/ buddy（腾讯 WorkBuddy）/ xiaohuanxiong（商汤小浣熊）/ teleagent（天翼 AI）
+// 服务名：minimax（MiniMax Code）/ lingxi（WPS 灵犀）/ dumate（百度 DuMate）/ astudio（AStudio）/ qoder（Qoder）/ trae（Trae）/ doubao（豆包）/ codearts（华为 CodeArts）/ buddy（腾讯 WorkBuddy）/ buddy-intl（腾讯 WorkBuddy 国际版）/ xiaohuanxiong（商汤小浣熊）/ teleagent（天翼 AI）
 //
 // 系统 crontab 里可以这样挂（不想依赖 DSH 常驻时）：
 //   5 10 * * * /path/to/dsh-checkin-all cron >> ~/.dsh/dsh-checkin-all/cron.log 2>&1
@@ -108,10 +108,11 @@ async function main() {
 
   if (command === 'login' || command === '登录') {
     // 可选指定服务：login codearts / login minimax（默认 minimax）
-    const target = rest[0] || 'minimax'
-    // WorkBuddy 可选指定产品线：login buddy intl
+    let target = rest[0] || 'minimax'
+    // WorkBuddy 可选指定产品线：login buddy intl（兼容老写法，等价于 login buddy-intl）
     const regionArg = rest[1]
-    const loginOpts = (target === 'buddy' && regionArg) ? { region: regionArg } : {}
+    if (target === 'buddy' && regionArg === 'intl') target = 'buddy-intl'
+    const loginOpts = {}
     const info = await runner.loginStart(target, loginOpts)
     const browserFlow = !info.userCode
     if (info.mode === 'browser-window') {
@@ -130,7 +131,7 @@ async function main() {
       : `等待确认…（${Math.round(info.expiresInSec / 60)} 分钟内有效）`)
     const result = await runner.loginWait(target, { ...loginOpts, timeoutMs: info.expiresInSec * 1000 })
     if (target === 'codearts') console.log(`登录成功，华为云凭据已保存（${result.expiresAt} 过期）`)
-    else if (target === 'buddy') console.log(`登录成功，${result.product || 'WorkBuddy'} 凭据已保存`)
+    else if (target === 'buddy' || target === 'buddy-intl') console.log(`登录成功，${result.product || 'WorkBuddy'} 凭据已保存`)
     else if (target === 'xiaohuanxiong') console.log(`登录成功，小浣熊凭据已保存（${result.account || '账号'}，当前 ${result.points ?? '?'} 积分）`)
     else if (target === 'teleagent') console.log(`登录成功，TeleAgent 凭据已保存（${result.account || '账号'}，当前 ${result.points ?? '?'} 积分）`)
     else console.log(`登录成功，凭据已写回 MiniMax Code（${result.expiresAt} 过期）`)
@@ -192,7 +193,8 @@ async function main() {
       console.error('  astudio  → "accountId,token,ssoSessionId"（逗号分隔）')
       console.error('  trae     → Cloud-IDE-JWT token')
       console.error('  codearts → "access_key_id,secret_access_key[,security_token]"')
-      console.error('  buddy    → access_token（可用 --region cn|intl 指定产品线）')
+      console.error('  buddy    → access_token（国内版，--region cn|intl 可指定产品线）')
+      console.error('  buddy-intl → access_token（国际版，等同 buddy --region intl）')
       console.error('  xiaohuanxiong → xhx_token 的值，或整条 Cookie')
       console.error('  teleagent → operationToken 的值，或整条 Cookie')
       process.exitCode = 2
@@ -223,8 +225,8 @@ async function main() {
         return
       }
       entry = { access_key_id, secret_access_key, ...(security_token ? { security_token } : {}) }
-    } else if (provider === 'buddy') {
-      entry = { access_token: value, region: regionArg === 'intl' ? 'intl' : 'cn' }
+    } else if (provider === 'buddy' || provider === 'buddy-intl') {
+      entry = { access_token: value, region: provider === 'buddy-intl' || regionArg === 'intl' ? 'intl' : 'cn' }
     } else if (provider === 'xiaohuanxiong' || provider === 'raccoon') {
       // 整条 Cookie 里有 = 就整条存，否则当成裸 token（两种都能用）
       entry = value.includes('=')
@@ -236,13 +238,15 @@ async function main() {
         ? { cookie: value }
         : { cookie: `operationToken=${value}`, token: value }
     } else {
-      console.error(`不认识的服务：${provider}（lingxi / dumate / astudio / trae / codearts / buddy / xiaohuanxiong / teleagent）`)
+      console.error(`不认识的服务：${provider}（lingxi / dumate / astudio / trae / codearts / buddy / buddy-intl / xiaohuanxiong / teleagent）`)
       process.exitCode = 2
       return
     }
 
-    const record = await addAccount(provider, { ...entry, ...(name ? { name } : {}) })
-    const total = (await listAccounts(provider)).length
+    // 国际版和国内版共用 manual.buddy.accounts[]，用 region 区分
+    const storeKey = provider === 'buddy-intl' ? 'buddy' : provider
+    const record = await addAccount(storeKey, { ...entry, ...(name ? { name } : {}) })
+    const total = (await listAccounts(storeKey)).length
     console.log(`已添加 ${provider} 账号 #${record.id}${name ? `（${name}）` : ''}，现在共 ${total} 个账号`)
     return
   }
@@ -254,7 +258,16 @@ async function main() {
       process.exitCode = 2
       return
     }
-    await setManual(provider, null)
+    if (provider === 'buddy-intl') {
+      const { editManual } = await import('../lib/checkin-secrets.js')
+      await editManual('buddy', (manual) => {
+        const accounts = Array.isArray(manual.accounts) ? manual.accounts.filter(a => a && a.region !== 'intl') : []
+        if (accounts.length) manual.accounts = accounts
+        else delete manual.accounts
+      })
+    } else {
+      await setManual(provider, null)
+    }
     console.log(`已删除 ${provider} 的手动凭据`)
     return
   }
@@ -262,8 +275,8 @@ async function main() {
   console.log(`用法：
   dsh-checkin-all status              所有服务：登录状态 + 本周签到表
   dsh-checkin-all checkin [服务]      立刻签到（--dry 只看不领）
-  dsh-checkin-all login [服务]        登录（minimax、epic 设备码 / codearts、buddy 浏览器授权 / xiaohuanxiong、teleagent 弹窗口自登）
-  dsh-checkin-all set <服务> <值>     手动配置凭据（lingxi/dumate/astudio/trae/codearts/buddy/xiaohuanxiong/teleagent）
+  dsh-checkin-all login [服务]        登录（minimax、epic 设备码 / codearts、buddy、buddy-intl 浏览器授权 / xiaohuanxiong、teleagent 弹窗口自登）
+  dsh-checkin-all set <服务> <值>     手动配置凭据（lingxi/dumate/astudio/trae/codearts/buddy/buddy-intl/xiaohuanxiong/teleagent）
   dsh-checkin-all unset <服务>        删除某个服务的手动凭据
   dsh-checkin-all time 08:30          改自动签到时间
   dsh-checkin-all on | off            开 / 关自动签到
@@ -308,7 +321,7 @@ main().catch((error) => {
     console.error('WorkBuddy 登录超时：再跑一次 dsh-checkin-all login buddy（授权要在 5 分钟内完成）')
   }
   if (error.code === 'BUDDY_AUTH') {
-    console.error('WorkBuddy 登录失效：重新从 copilot.tencent.com 复制 access_token')
+    console.error('WorkBuddy 登录失效：重新点面板上的「登录」授权，或从对应站点（国内 copilot.tencent.com / 国际 www.workbuddy.ai）复制 access_token')
   }
   process.exitCode = 1
 })

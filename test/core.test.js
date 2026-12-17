@@ -388,6 +388,45 @@ test('POST 带自定义头 -> 放行', async () => {
   })
 })
 
+test('/buddy 国内版 / 国际版账号按 region 分开列、分开删（不会误删另一边的号）', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'dshmm-buddy-'))
+  const env = { ...process.env, HOME: dir, DSH_CHECKIN_ALL_HOME: join(dir, 'plugin') }
+  const post = (base, path, body) => fetch(`${base}${path}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-dsh-checkin-all': '1' },
+    body: JSON.stringify(body),
+  })
+  try {
+    await withServer(async (base) => {
+      assert.equal((await (await post(base, '/buddy', { token: 'tok-cn-12345678', region: 'cn', name: '国内主号' })).json()).ok, true)
+      assert.equal((await (await post(base, '/buddy', { token: 'tok-intl-87654321', region: 'intl', name: '海外号' })).json()).ok, true)
+
+      const cn = await (await fetch(`${base}/buddy?region=cn`)).json()
+      assert.equal(cn.accounts.length, 1)
+      assert.equal(cn.accounts[0].name, '国内主号')
+      assert.equal(cn.accounts[0].region, 'cn')
+      const intl = await (await fetch(`${base}/buddy?region=intl`)).json()
+      assert.equal(intl.accounts.length, 1)
+      assert.equal(intl.accounts[0].name, '海外号')
+      assert.equal(intl.accounts[0].region, 'intl')
+      assert.equal(intl.accounts[0].index, 1, 'index 要是 accounts[] 里的真实下标')
+
+      // 拿国际版卡片去删国内版的下标：必须拒绝
+      const wrong = await (await fetch(`${base}/buddy?index=${cn.accounts[0].index}&region=intl`, { method: 'DELETE', headers: { 'content-type': 'application/json', 'x-dsh-checkin-all': '1' } })).json()
+      assert.equal(wrong.ok, false)
+      assert.equal((await (await fetch(`${base}/buddy?region=cn`)).json()).accounts.length, 1)
+
+      // 删国际版账号：只少国际版那个
+      const del = await (await fetch(`${base}/buddy?index=${intl.accounts[0].index}&region=intl`, { method: 'DELETE', headers: { 'content-type': 'application/json', 'x-dsh-checkin-all': '1' } })).json()
+      assert.equal(del.ok, true)
+      assert.equal((await (await fetch(`${base}/buddy?region=intl`)).json()).accounts.length, 0)
+      assert.equal((await (await fetch(`${base}/buddy?region=cn`)).json()).accounts.length, 1)
+    }, { env })
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
 test('/credential GET 脱敏返回，POST/DELETE 需自定义头', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'dshmm-cred-'))
   const env = { ...process.env, HOME: dir, DSH_CHECKIN_ALL_HOME: join(dir, 'plugin') }
