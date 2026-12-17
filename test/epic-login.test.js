@@ -386,14 +386,22 @@ test('开不了干净窗口（没装 Chrome）：照样能登录，告诉面板�
 test('用某个号的专用窗口领：只认列表里的游戏和插件里的号，地址插件自己拼', () => withHome(async (env) => {
   await addAccount('epic', { accountId: 'us1', deviceId: 'd', secret: 's', client: 'android', name: '美区号' }, env)
   const opened = []
-  const openAccount = async (accountId, url) => { opened.push([accountId, url]); return { firstTime: opened.length === 1 } }
+  const openAccount = async (accountId, url, opts) => { opened.push([accountId, url, opts]); return { firstTime: opened.length === 1 } }
   const fake = twoRegionEpic()
   const p = createEpicProvider({ env, fetchImpl: fake.fetchImpl, now: () => NOW, openAccount })
   await p.panel()
   const r = await p.openClaim('locked', 'us1')
   assert.equal(r.ok, true)
   assert.equal(r.firstTime, true, '第一次用：要先在窗口里登录')
-  assert.deepEqual(opened, [['us1', 'https://store.epicgames.com/purchase?offers=1-ns-locked-locked']])
+  // 打开的是游戏商店页（不是结账页：专用窗口里直接开结账页 Epic 会回 400）
+  assert.equal(opened[0][0], 'us1')
+  assert.equal(opened[0][1], 'https://store.epicgames.com/zh-CN/free-games')
+  assert.equal(
+    opened[0][2].firstTimeUrl,
+    'https://www.epicgames.com/id/login?redirectUrl=' + encodeURIComponent('https://store.epicgames.com/zh-CN/free-games'),
+    '第一次用：先开登录页，登完跳回游戏页',
+  )
+  assert.equal(r.claimUrl, 'https://store.epicgames.com/purchase?offers=1-ns-locked-locked')
   assert.equal((await p.openClaim('locked', 'us1')).firstTime, false)
   await assert.rejects(p.openClaim('nope', 'us1'), { code: 'EPIC_UNKNOWN_GAME' })
   await assert.rejects(p.openClaim('locked', 'ghost'), { code: 'EPIC_UNKNOWN_ACCOUNT' })

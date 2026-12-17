@@ -1089,7 +1089,7 @@ function epicAccountRowsHTML(g) {
     if (a.state === 'locked') return `<div class="eacc locked">${who}<span class="eacc-state">领不了（${esc(a.region)}没有这款）</span></div>`
     return `<div class="eacc missing">${who}<span class="eacc-state">待领取</span>
       <button class="btn tiny" data-epic-open="${esc(g.offerId)}" data-account="${esc(a.accountId)}" data-url="${esc(g.claimUrl)}"
-        title="在插件给这个号开的专用浏览器窗口里打开结账页（第一次要在窗口里登录一下 Epic）">用这个号领 ↗</button></div>`
+        title="在插件给这个号开的专用浏览器窗口里打开游戏页，点「获取」领取（第一次要在窗口里登录一下 Epic）">用这个号领 ↗</button></div>`
   }).join('')
   return rows ? `<div class="eaccs">${rows}</div>` : ''
 }
@@ -1104,8 +1104,8 @@ function wireEpicRows(box, linked) {
           EPIC_RECHECK = true
           el.textContent = '已在专用窗口打开'
           banner(r.firstTime
-            ? `第一次用「${r.account}」的专用窗口：先在窗口右上角登录这个号，再点「添加到库」。以后这个窗口会一直登录着`
-            : `已在「${r.account}」的专用窗口打开结账页：点「添加到库」，领完切回这里会自动查游戏库`, 'info')
+            ? `第一次用「${r.account}」的专用窗口：先在窗口里登录这个号，登完回到游戏页点「获取」→「下订单」。以后这个窗口会一直登录着`
+            : `已在「${r.account}」的专用窗口打开游戏页：点「获取」→「下订单」即可，领完切回这里会自动查游戏库`, 'info')
         } else if (r.code === 'EPIC_NO_BROWSER') {
           // DSH 跑在服务器上 / 没装 Chrome：退回让你自己复制链接
           window.prompt(`${r.message}。复制这个链接，到登录着这个号的浏览器（另一个 Chrome 用户或无痕窗口）里打开：`, el.dataset.url)

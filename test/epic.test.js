@@ -88,6 +88,17 @@ test('商店页 slug：hex 的 urlSlug 不能用，退回免费游戏页', () =>
   assert.equal(current[0].pageUrl, 'https://store.epicgames.com/zh-CN/free-games')
 })
 
+test('神秘游戏未揭晓的占位 slug「[]」：不拼 /p/[]，退回免费游戏页', () => {
+  assert.equal(pageSlug({ offerMappings: [{ pageSlug: '[]', pageType: 'productHome' }] }), '')
+  assert.equal(pageSlug({ offerMappings: [{ pageSlug: '[]', pageType: 'productHome' }], catalogNs: { mappings: [{ pageSlug: 'real-game', pageType: 'productHome' }] } }), 'real-game')
+  assert.equal(pageSlug({ productSlug: '[]' }), '')
+  assert.equal(pageSlug({ urlSlug: '[]' }), '')
+  const { current } = parseFreeGames({ data: { Catalog: { searchStore: { elements: [
+    { ...el('m3', 'Mystery Game 3', { offerMappings: [{ pageSlug: '[]', pageType: 'productHome' }], urlSlug: '[]' }), promotions: { promotionalOffers: promo('2026-12-01T00:00:00Z', '2026-12-20T00:00:00Z', 0) } },
+  ] } } } }, NOW)
+  assert.equal(current[0].pageUrl, 'https://store.epicgames.com/zh-CN/free-games')
+})
+
 test('格式看不懂就报错，不当成「本周没有」', () => {
   assert.throws(() => parseFreeGames({ data: {} }, NOW), { code: 'EPIC_BAD_RESPONSE' })
 })
