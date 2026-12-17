@@ -5,12 +5,12 @@
 [![license](https://img.shields.io/npm/l/dsh-checkin-all?style=flat-square&color=green)](./LICENSE)
 [![node](https://img.shields.io/node/v/dsh-checkin-all?style=flat-square&logo=node.js)](https://nodejs.org)
 [![dsh](https://img.shields.io/badge/dsh-%E2%89%A50.2.0-4B32C3?style=flat-square)](https://github.com/deepseek-ai/dsh)
-[![tests](https://img.shields.io/badge/tests-271%20passing-brightgreen?style=flat-square)](./test)
-[![services](https://img.shields.io/badge/%E5%86%85%E7%BD%AE%E6%9C%8D%E5%8A%A1-13-2f6bff?style=flat-square)](#支持的服务)
+[![tests](https://img.shields.io/badge/tests-277%20passing-brightgreen?style=flat-square)](./test)
+[![services](https://img.shields.io/badge/%E5%86%85%E7%BD%AE%E6%9C%8D%E5%8A%A1-14-2f6bff?style=flat-square)](#支持的服务)
 
-**签到 / 自动签到 / 每日签到 / 打卡 / 领积分 / 多账号 / DIY 自定义签到 / DeepSeek Harness 插件**
+**签到 / 自动签到 / 每日签到 / 打卡 / 领积分 / 多账号 / DIY 自定义签到 / Epic 免费游戏 / 每周喜加一 / DeepSeek Harness 插件**
 
-每天自动给 **MiniMax Code**、**WPS 灵犀**、**百度 DuMate（搭子）**、**AStudio（星火）**、**Qoder**、**Trae**、**豆包**、**华为 CodeArts**、**腾讯 WorkBuddy**（国内版 / 国际版）、**商汤小浣熊**、**天翼 AI（TeleAgent）** 签到领积分。
+每天自动给 **MiniMax Code**、**WPS 灵犀**、**百度 DuMate（搭子）**、**AStudio（星火）**、**Qoder**、**Trae**、**豆包**、**华为 CodeArts**、**腾讯 WorkBuddy**（国内版 / 国际版）、**商汤小浣熊**、**天翼 AI（TeleAgent）**、**OfficeAce（华为云）** 签到领积分；顺带盯着 **Epic 每周免费游戏**——本周送哪几款、你领了没，到点提醒，多账号各领各的。
 
 **没在列表里的服务，可以自己 DIY 签到**——面板点「＋ 添加签到服务」，让 DSH 的 AI 帮你查接口，或直接贴一份 JSON，导入就变成新卡片。
 
@@ -22,7 +22,7 @@
 
 > **为什么要自动签**：灵犀的连续签到断一天就归零（回退到第 1 天）。手动记着签太容易忘，这个插件就是替你记住的那一下。
 
-## 三个重点能力
+## 四个重点能力
 
 ### 1. 内置 14 个服务，开箱即用
 
@@ -89,6 +89,16 @@ node bin/dsh-checkin-all.js set lingxi "<sid>" --name 小号
 支持多账号的：灵犀、DuMate、AStudio、Qoder、Trae、豆包、CodeArts、WorkBuddy（国内版 / 国际版）、小浣熊、TeleAgent、OfficeAce，以及**所有 DIY 的自定义服务**。
 （MiniMax 例外：凭据是 App 的 OAuth 文件且 refresh token 一次性，不适合多账号。）
 
+### 4. Epic 每周免费游戏：到点提醒，多账号各领各的
+
+Epic 每周四（北京时间周五 0:00 前后）换一批免费游戏，忘了领就没了。插件每天到点看一眼：
+
+- **本周送什么**：当前免费、下一轮预告、假日神秘游戏（揭晓前保密，只写「假日神秘游戏 第 N 款」）
+- **你领了没**：登录 Epic 就自动查游戏库（领完切回面板还会自动重查），不登录也能点「我领好了」手动记一笔
+- **多账号、多地区**：国区号、美区号可以同时登录，各按各的地区判断能不能领（锁区的游戏标「可能领不了」，不算待领取、不提醒）
+- **用这个号领**：每个待领取的号都有「用这个号领 ↗」，在插件给它开的专用 Chrome 窗口里打开游戏页，点「获取」→「下订单」即可；国区号、美区号互不串号
+- **最近几周**：面板里留一份每周送了啥、领没领的记录
+
 ## 支持的服务
 
 | 服务 | 凭据来源 | 签到单位 | 多账号 | 「今天」按哪算 |
@@ -134,6 +144,10 @@ node bin/dsh-checkin-all.js set lingxi "<sid>" --name 小号
   - **登录了 Epic**（卡片上「登录」→ 设备码，和电视、主机上登录一样）：一次登录长期有效，每天自动查游戏库，
     领完从浏览器切回来会自动再查一次，不用手动标记。支持多个账号。
   - **不登录**：领完点「我领好了」记一笔。
+  - **多账号各领各的**：每个待领取的号都有「用这个号领 ↗」，在它自己的专用 Chrome 窗口里打开游戏页；
+    窗口里还没登录这个号（第一次用或登录态过期了）会先开国区/对应地区的 Epic 登录页，登完跳回游戏页。
+  - **假日神秘游戏**：活动期间卡片上有「🎁 假日神秘游戏」标记，揭晓前写「假日神秘游戏 第 N 款」，揭晓后照常提醒领取。
+  - **最近几周**：面板里留一份每周送了啥、领没领的记录（按号写）。
   - 插件不替你下单——Epic 结账有风控和验证码，全自动既不稳也容易违反用户协议。
   - 说明：查游戏库借用的是 Epic 官方客户端公开流传的 client id（和开源启动器 Legendary / Heroic 一样），
     严格说不是 Epic 给第三方开放的用法。插件只保存 Epic 发的设备凭据（`secrets.json`，0600），不碰密码；
@@ -783,10 +797,30 @@ dsh-checkin-all set teleagent "整条 Cookie 串" --name 主号
 - 登录失效时那个账号显示「需要重新登录」，不影响其他账号，也不会反复重试
 - 「今天」按**北京时间**算
 
+### Epic 每周免费游戏
+
+Epic 每周免费游戏（`lib/providers/epic.js`、`lib/providers/epic-login.js`）是半自动的：插件只看列表、查游戏库、提醒，**不替你下单**（结账有风控和验证码，全自动既不稳也容易违反用户协议）：
+
+```
+看列表：GET https://store-site-backend-static-ipv4.ak.epicgames.com/freeGamesPromotions?locale=zh-CN&country=CN&allowCountries=CN
+        （免费 = discountSetting.discountPercentage === 0 且在促销时间窗内；打折的不算）
+登录：  设备码登录（和电视、主机上登录一样）：POST /oauth/deviceAuthorization → 浏览器打开激活链接确认
+        → POST /oauth/token grant_type=device_code → POST /public/account/<id>/deviceAuth
+        → { accountId, deviceId, secret }，不过期，改密码或在 Epic 后台撤销才失效
+查库：  GET https://entitlement-public-service-prod08.ol.epicgames.com/entitlement/api/account/<id>/entitlements
+        （用 deviceAuth 换 token；同时读账号注册国家，决定按哪个地区判断）
+```
+
+- 地区：按 Epic 账号注册的国家算（没登录默认国区），几个不同地区的号可以同时登录，各按各的地区判断能不能领、领没领；环境变量 `DSH_CHECKIN_ALL_EPIC_COUNTRY=US` 之类可强制所有账号按某个地区算
+- 多账号：每款游戏下面按号列一行（已入库 / 待领取 / 领不了）；「去领取 ↗」用你平时浏览器里登录的那个号，其它号各有专用 Chrome 窗口（`~/.dsh/dsh-checkin-all/epic-browser/<accountId>/`，0700，里面是这个号的 Epic 网页登录；号删掉后一起删）
+- 「用这个号领 ↗」：在那个号的专用窗口里打开游戏商店页（不直接开 `/purchase` 结账页——专用窗口没完整商店登录态时 Epic 会回 400），点「获取」→「下订单」；窗口里没登录态（第一次用或过期了）会先开对应地区的 Epic 登录页，登完跳回游戏页
+- 状态存在 `~/.dsh/dsh-checkin-all/epic.json`（手动标记、提醒过的、每周历史），登录凭据存在 `secrets.json`（0600）
+- 本机没有 Chrome / Edge（如 DSH 跑在服务器上）时，退回为复制链接到你自己登录着 Epic 的浏览器里打开
+
 ## 隐私
 
-- 不保存账号密码，只用 App 已经存好的 OAuth 凭据
-- 除了 MiniMax 自己的签到接口和 OAuth 接口，不往任何地方发请求
+- 不保存账号密码，只用 App 已经存好的 OAuth 凭据（或 Epic 的设备凭据）
+- 除了各服务自己的签到 / 登录接口（含 Epic 的促销列表、账号与游戏库接口），不往任何地方发请求
 - 签到历史只写在本机 `~/.dsh/dsh-checkin-all/`
 
 ## 部署到 VPS（无图形界面）
@@ -842,11 +876,13 @@ node --test "test/*.test.js"
 **功能**
 `签到` `自动签到` `每日签到` `连续签到` `打卡` `领取` `积分` `智点` `额度`
 `多账号` `多账户` `账号池` `自定义签到` `自定义服务` `DIY` `扩展`
+`Epic 免费游戏` `Epic 每周免费游戏` `每周免费游戏` `喜加一` `免费游戏` `游戏库` `多地区` `锁区` `epic-games` `free-games`
 
 **服务**
 `MiniMax Code` `WPS 灵犀` `百度 DuMate` `搭子` `AStudio` `星火` `Qoder` `Trae` `豆包`
 `华为 CodeArts` `华为云` `OfficeAce` `腾讯 WorkBuddy` `WorkBuddy 国际版` `workbuddy.ai` `CodeBuddy` `商汤小浣熊` `小浣熊` `xiaohuanxiong`
 `天翼 AI` `TeleAgent` `teleagent` `agent.teleai.com.cn`
+`Epic Games` `Epic Games Store` `Epic游戏商城` `epicgames.com`
 
 **技术**
 `DeepSeek Harness` `dsh` `dsh-plugin` `cordis` `插件` `面板` `dashboard`
