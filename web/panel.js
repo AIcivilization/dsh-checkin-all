@@ -1103,8 +1103,8 @@ function wireEpicRows(box, linked) {
         if (r.ok) {
           EPIC_RECHECK = true
           el.textContent = '已在专用窗口打开'
-          banner(r.firstTime
-            ? `第一次用「${r.account}」的专用窗口：先在窗口里登录这个号，登完回到游戏页点「获取」→「下订单」。以后这个窗口会一直登录着`
+          banner(r.firstTime || r.needLogin
+            ? `「${r.account}」的专用窗口里还没登录：先在窗口里登录这个号（登完会自动跳回游戏页），再点「获取」→「下订单」。以后这个窗口会一直登录着`
             : `已在「${r.account}」的专用窗口打开游戏页：点「获取」→「下订单」即可，领完切回这里会自动查游戏库`, 'info')
         } else if (r.code === 'EPIC_NO_BROWSER') {
           // DSH 跑在服务器上 / 没装 Chrome：退回让你自己复制链接

@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import {
   EPIC_CLIENTS, createDeviceAuth, fetchOwnedItems, launcherToken, pollDeviceLogin, startDeviceLogin,
 } from '../lib/providers/epic-login.js'
-import { createEpicProvider, ownsGame } from '../lib/providers/epic.js'
+import { createEpicProvider, epicLoginUrl, ownsGame } from '../lib/providers/epic.js'
 import { addAccount, listAccounts } from '../lib/checkin-secrets.js'
 import { OUTCOME } from '../lib/providers/base.js'
 
@@ -386,26 +386,84 @@ test('开不了干净窗口（没装 Chrome）：照样能登录，告诉面板�
 test('用某个号的专用窗口领：只认列表里的游戏和插件里的号，地址插件自己拼', () => withHome(async (env) => {
   await addAccount('epic', { accountId: 'us1', deviceId: 'd', secret: 's', client: 'android', name: '美区号' }, env)
   const opened = []
-  const openAccount = async (accountId, url, opts) => { opened.push([accountId, url, opts]); return { firstTime: opened.length === 1 } }
+  const openAccount = async (accountId, url, opts) => {
+    const firstTime = opened.length === 0
+    opened.push([accountId, url, opts])
+    return { firstTime, needLogin: firstTime }
+  }
   const fake = twoRegionEpic()
   const p = createEpicProvider({ env, fetchImpl: fake.fetchImpl, now: () => NOW, openAccount })
   await p.panel()
   const r = await p.openClaim('locked', 'us1')
   assert.equal(r.ok, true)
   assert.equal(r.firstTime, true, '第一次用：要先在窗口里登录')
+  assert.equal(r.needLogin, true)
   // 打开的是游戏商店页（不是结账页：专用窗口里直接开结账页 Epic 会回 400）
   assert.equal(opened[0][0], 'us1')
   assert.equal(opened[0][1], 'https://store.epicgames.com/zh-CN/free-games')
-  assert.equal(
-    opened[0][2].firstTimeUrl,
-    'https://www.epicgames.com/id/login?redirectUrl=' + encodeURIComponent('https://store.epicgames.com/zh-CN/free-games'),
-    '第一次用：先开登录页，登完跳回游戏页',
-  )
+  const loginUrl = 'https://www.epicgames.com/id/login?' + new URLSearchParams({
+    lang: 'zh-CN',
+    noHostRedirect: 'true',
+    redirectUrl: 'https://store.epicgames.com/zh-CN/free-games',
+    client_id: '875a3b57d3a640a6b7f9b4e883463ab4',
+  })
+  assert.equal(opened[0][2].firstTimeUrl, loginUrl, '第一次用：先开登录页，登完跳回游戏页')
   assert.equal(r.claimUrl, 'https://store.epicgames.com/purchase?offers=1-ns-locked-locked')
-  assert.equal((await p.openClaim('locked', 'us1')).firstTime, false)
+  const second = await p.openClaim('locked', 'us1')
+  assert.equal(second.firstTime, false)
   await assert.rejects(p.openClaim('nope', 'us1'), { code: 'EPIC_UNKNOWN_GAME' })
   await assert.rejects(p.openClaim('locked', 'ghost'), { code: 'EPIC_UNKNOWN_ACCOUNT' })
 }))
+
+test('登录页地址照抄国区商店：带 lang=zh-CN、client_id，回跳地址保留 /zh-CN/（登完回国区商店）', () => {
+  const url = epicLoginUrl('https://store.epicgames.com/zh-CN/p/my-time-at-sandrock')
+  const u = new URL(url)
+  assert.equal(u.origin + u.pathname, 'https://www.epicgames.com/id/login')
+  assert.equal(u.searchParams.get('lang'), 'zh-CN')
+  assert.equal(u.searchParams.get('noHostRedirect'), 'true')
+  assert.equal(u.searchParams.get('client_id'), '875a3b57d3a640a6b7f9b4e883463ab4')
+  assert.equal(u.searchParams.get('redirectUrl'), 'https://store.epicgames.com/zh-CN/p/my-time-at-sandrock')
+})
+
+test('专用窗口里登录着没有：看 Cookies 里的 EPIC_SSO / EPIC_BEARER_TOKEN / EPIC_SSO_RM 过没过期', async () => {
+  const { profileEpicLogin } = await import('../lib/providers/epic.js')
+  const { mkdtemp, mkdir: mk, rm: rmrf } = await import('node:fs/promises')
+  const { tmpdir } = await import('node:os')
+  const root = await mkdtemp(join(tmpdir(), 'dsh-epic-cookie-'))
+  try {
+    assert.equal(await profileEpicLogin(join(root, 'nope')), false, '连窗口目录都没有 = 没登录')
+    const dir = join(root, 'us1')
+    await mk(join(dir, 'Default'), { recursive: true })
+    let DatabaseSync
+    try { ({ DatabaseSync } = await import('node:sqlite')) } catch { return }
+    const db = new DatabaseSync(join(dir, 'Default', 'Cookies'))
+    try {
+      db.exec('CREATE TABLE cookies (host_key TEXT, name TEXT, expires_utc INTEGER)')
+      const ins = db.prepare('INSERT INTO cookies (host_key, name, expires_utc) VALUES (?, ?, ?)')
+      const chromeTime = (ms) => String((BigInt(Math.trunc(ms)) + 11644473600000n) * 1000n)
+      assert.equal(await profileEpicLogin(dir), false, '空库 = 没登录')
+      ins.run('.epicgames.com', 'EPIC_SSO', chromeTime(Date.now() - 3600_000))
+      assert.equal(await profileEpicLogin(dir), false, '过期的 EPIC_SSO 不算登录')
+      ins.run('.epicgames.com', 'EPIC_SSO', chromeTime(Date.now() + 3600_000))
+      assert.equal(await profileEpicLogin(dir), true, '没过期的 EPIC_SSO = 登录着')
+      const db2dir = join(root, 'cn1')
+      await mk(join(db2dir, 'Default'), { recursive: true })
+      const db2 = new DatabaseSync(join(db2dir, 'Default', 'Cookies'))
+      try {
+        db2.exec('CREATE TABLE cookies (host_key TEXT, name TEXT, expires_utc INTEGER)')
+        db2.prepare('INSERT INTO cookies (host_key, name, expires_utc) VALUES (?, ?, ?)')
+          .run('.epicgames.com', 'EPIC_SSO_RM', chromeTime(Date.now() + 2 * 365 * 24 * 3600_000))
+        assert.equal(await profileEpicLogin(db2dir), true, '「记住我」EPIC_SSO_RM 没过期也算登录着（商店能自己续会话）')
+      } finally {
+        db2.close()
+      }
+    } finally {
+      db.close()
+    }
+  } finally {
+    await rmrf(root, { recursive: true, force: true })
+  }
+})
 
 test('号删掉了：它的专用窗口 profile 下次读列表时清掉；正在加号的 pending 不动', () => withHome(async (env) => {
   const { accountProfileDir, epicBrowserDir } = await import('../lib/providers/epic.js')
