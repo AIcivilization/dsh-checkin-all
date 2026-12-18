@@ -830,7 +830,7 @@ test('顶部卡片布局：.index 是纵向流，卡片网格交给 .igroup', as
   const group = css.match(/\.igroup \{[^}]+\}/)
   assert.ok(group, '找不到 .igroup 规则')
   assert.match(group[0], /display:\s*grid/, '.igroup 才是卡片网格')
-  assert.match(group[0], /minmax\(148px/, '卡片最小宽度 148px')
+  assert.match(group[0], /minmax\(160px/, '卡片最小宽度 160px（大图标 + 三行信息）')
 })
 
 test('顶部卡片布局：分组条和添加按钮占满整行', async () => {
