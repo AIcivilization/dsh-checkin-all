@@ -1595,17 +1595,18 @@ async function startLogin(id, opts = {}) {
     // 回调是 127.0.0.1 本地地址的服务（LobsterAI）：VPS / 远程时浏览器打不开回调页，可以粘贴回调地址
     const remoteCallback = Boolean(info.remote && info.callbackUri)
     const pasteBox = $('#login-paste')
-    if (pasteBox) {
-      pasteBox.classList.toggle('hidden', !remoteCallback)
-      if (remoteCallback) {
-        if ($('#login-paste-hint')) {
-          $('#login-paste-hint').textContent =
-            `回调地址是 ${info.callbackUri}，只在这台运行插件的机器上有效。如果插件跑在 VPS / 另一台电脑上，`
-            + '浏览器登录完打不开这个地址是正常的：把地址栏里那一整条地址（http://127.0.0.1:…/auth/callback?code=…）复制下来，粘贴到下面提交即可。'
-        }
-        if ($('#login-callback-input')) $('#login-callback-input').value = ''
-        if ($('#login-paste-msg')) $('#login-paste-msg').textContent = ''
+    const pasteToggle = $('#login-paste-toggle')
+    // 默认收起来：弹窗先和别的服务一样只显示链接 + 等待；VPS 上打不开 127.0.0.1 时点那行字再展开
+    if (pasteBox) pasteBox.classList.add('hidden')
+    if (pasteToggle) pasteToggle.classList.toggle('hidden', !remoteCallback)
+    if (remoteCallback) {
+      if ($('#login-paste-hint')) {
+        $('#login-paste-hint').textContent =
+          `回调地址是 ${info.callbackUri}，只在这台运行插件的机器上有效。浏览器登录完会跳到这个地址、打不开是正常的：`
+          + '把地址栏里那一整条地址（http://127.0.0.1:…/auth/callback?code=…）复制下来，粘贴到下面提交即可。'
       }
+      if ($('#login-callback-input')) $('#login-callback-input').value = ''
+      if ($('#login-paste-msg')) $('#login-paste-msg').textContent = ''
     }
     // 浏览器授权式登录没有设备码：把码框藏起来，只留「去授权」链接
     const codeBox = $('#login-code') && $('#login-code').closest('.code-box')
@@ -1631,10 +1632,9 @@ async function startLogin(id, opts = {}) {
         $('#login-status').textContent = '等待你在那个窗口里登录…'
       } else {
         const site = id === 'buddy' ? 'WorkBuddy 登录页' : id === 'buddy-intl' ? 'WorkBuddy 国际版登录页' : id === 'lobsterai' ? 'LobsterAI 登录页' : '华为云登录页'
-        $('#login-hint').textContent = (info.opened
+        $('#login-hint').textContent = info.opened
           ? `已在浏览器打开${site}。在那里登录并同意授权，这个窗口会自动完成（${mins} 分钟内有效）。`
-          : `浏览器没自动打开的话，点下面的链接登录并授权（${mins} 分钟内有效）。`)
-          + (remoteCallback ? '插件跑在 VPS / 另一台电脑上时，浏览器登完打不开 127.0.0.1 回调地址是正常的，把地址栏里那一整条地址贴到下面提交即可。' : '')
+          : `浏览器没自动打开的话，点下面的链接登录并授权（${mins} 分钟内有效）。`
         $('#login-status').textContent = '等待浏览器授权…'
       }
     } else {
@@ -1771,6 +1771,15 @@ const submitLoginCallback = async () => {
   }
 }
 if ($('#login-callback-submit')) $('#login-callback-submit').onclick = submitLoginCallback
+if ($('#login-paste-open')) $('#login-paste-open').onclick = (e) => {
+  e.preventDefault()
+  const box = $('#login-paste')
+  if (box) box.classList.remove('hidden')
+  const toggle = $('#login-paste-toggle')
+  if (toggle) toggle.classList.add('hidden')
+  const input = $('#login-callback-input')
+  if (input) input.focus()
+}
 $('#copy-code').onclick = async () => {
   const code = $('#login-code').textContent
   try {
