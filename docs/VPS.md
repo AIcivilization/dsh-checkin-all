@@ -177,15 +177,19 @@ dsh-checkin-all checkin --dry   # 只看不签
 
 ---
 
-## 有道 LobsterAI（VPS 上怎么登录）
+## 有道 LobsterAI（VPS 上怎么用）
 
-VPS 上没有 LobsterAI 桌面端，也打不开本机浏览器，所以两种办法：
+和灵犀 / 搭子 / AStudio 一样，最省事的是直接同步本机登录态：
 
-1. **浏览器登录 + 粘贴回调地址**（不用把令牌拷来拷去）
+1. **同步本机登录态（推荐，和别的服务一样）**
+   - 在本机（登录着 LobsterAI 桌面端的那台电脑）跑 `bash scripts/sync-to-vps.sh <ssh目标>`，脚本会把 `~/Library/Application Support/LobsterAI/lobsterai.sqlite` 快照一起推到 VPS 的 `~/.minimax-auth/lobsterai/`
+   - `deploy-vps.sh` 生成的 `env.sh` 里已有 `export LOBSTERAI_DATA_DIR="$CRED_HOME/lobsterai"`，VPS 上直接只读这份库，不用登录
+   - 注意：`env.sh` 默认 `DSH_CHECKIN_ALL_READONLY=1`，VPS 不会续期；accessToken 30 天过期后重跑一次同步即可（或删掉只读，LobsterAI 的 refreshToken 换完不作废，两边各续各的也不会互相踢）
+2. **浏览器登录 + 粘贴回调地址**（想给 VPS 单独加新号时用）
    - 在 VPS 上跑 `dsh-checkin-all login lobsterai`（或在面板点「登录」），把打印出来的登录链接复制到你自己电脑的浏览器里打开
    - 登录完浏览器会跳到 `http://127.0.0.1:<端口>/auth/callback?code=…&state=…`，在你电脑上打不开是正常的
    - 把地址栏里那一整条地址复制下来：命令行直接粘贴到终端回车（或面板登录弹窗下面的输入框提交），VPS 上的插件校验 state 后自动换令牌并保存
-2. **复制本机桌面端令牌**
+3. **复制本机桌面端令牌**
    - 在登录着 LobsterAI 桌面端的电脑上，把 `auth_tokens` 里的 `accessToken,refreshToken` 复制出来
    - 在 VPS 上执行 `dsh-checkin-all set lobsterai '<accessToken>,<refreshToken>'`（或面板「配置凭据」粘贴 JSON）
    - 令牌过期会自动续期（access 30 天 / refresh 180 天；旧 refreshToken 不作废，两台机器共用同一份令牌也不会互相踢掉）

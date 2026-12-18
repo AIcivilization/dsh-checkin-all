@@ -32,11 +32,12 @@ MM_SRC="$HOME/.minimax/auth"
 LX_SRC="$HOME/Library/Application Support/WPS 灵犀/Cookies"
 DM_DIR="$HOME/Library/Application Support/qianfan-desktop-app"
 AS_SRC="$HOME/.acode/acode/userdata/astron-session.json"
+LOB_DB="$HOME/Library/Application Support/LobsterAI/lobsterai.sqlite"
 
 say "目标：$TARGET:$CRED_HOME"
 
 # 建目录（顺手把权限收紧）
-ssh "$TARGET" "mkdir -p '$CRED_HOME/minimax/auth' '$CRED_HOME/lingxi' '$CRED_HOME/dumate' '$CRED_HOME/astudio' && chmod 700 '$CRED_HOME' '$CRED_HOME/minimax' '$CRED_HOME/minimax/auth' '$CRED_HOME/lingxi' '$CRED_HOME/dumate' '$CRED_HOME/astudio'"
+ssh "$TARGET" "mkdir -p '$CRED_HOME/minimax/auth' '$CRED_HOME/lingxi' '$CRED_HOME/dumate' '$CRED_HOME/astudio' '$CRED_HOME/lobsterai' && chmod 700 '$CRED_HOME' '$CRED_HOME/minimax' '$CRED_HOME/minimax/auth' '$CRED_HOME/lingxi' '$CRED_HOME/dumate' '$CRED_HOME/astudio' '$CRED_HOME/lobsterai'"
 ok "目录就绪"
 
 # ── MiniMax ──
@@ -81,6 +82,25 @@ if [ -f "$AS_SRC" ]; then
   ok "AStudio 凭据已同步（astron-session.json）"
 else
   warn "本机没找到 AStudio 凭据（$AS_SRC），跳过"
+fi
+
+# ── LobsterAI（有道）──
+# 只同步桌面端 SQLite 里的登录态（auth_tokens / auth_user），和灵犀一样是拷凭据，
+# 不用在 VPS 上重新登录。LobsterAI 的 refreshToken 换完不作废，两边各用各的也不会互相踢。
+if [ -f "$LOB_DB" ]; then
+  # App 开着时库可能正在写：优先用 sqlite3 .backup 拷一份一致的快照
+  TMP_LOB="$(mktemp -t lobsterai-db)"
+  if command -v sqlite3 >/dev/null 2>&1 && sqlite3 "$LOB_DB" ".backup '$TMP_LOB'" >/dev/null 2>&1; then
+    :
+  else
+    cp "$LOB_DB" "$TMP_LOB"
+  fi
+  rsync -a "$TMP_LOB" "$TARGET:$CRED_HOME/lobsterai/lobsterai.sqlite"
+  rm -f "$TMP_LOB"
+  ssh "$TARGET" "chmod go-rwx '$CRED_HOME/lobsterai/lobsterai.sqlite' 2>/dev/null || true"
+  ok "LobsterAI 登录态已同步（lobsterai.sqlite）"
+else
+  warn "本机没找到 LobsterAI 登录态（$LOB_DB），跳过；也可以在 VPS 上点「登录」或 set lobsterai 粘贴令牌"
 fi
 
 # ── 验证 ──

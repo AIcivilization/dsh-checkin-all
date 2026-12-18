@@ -62,8 +62,8 @@ ok "目标 profile：$PROFILE"
 # ── 3. 凭据目录 ──
 CRED_HOME="${DSH_CHECKIN_ALL_CRED_HOME:-$HOME/.minimax-auth}"
 say "凭据目录：$CRED_HOME"
-mkdir -p "$CRED_HOME/minimax/auth" "$CRED_HOME/lingxi" "$CRED_HOME/dumate" "$CRED_HOME/astudio"
-chmod 700 "$CRED_HOME" "$CRED_HOME/minimax" "$CRED_HOME/minimax/auth" "$CRED_HOME/lingxi" "$CRED_HOME/dumate" "$CRED_HOME/astudio"
+mkdir -p "$CRED_HOME/minimax/auth" "$CRED_HOME/lingxi" "$CRED_HOME/dumate" "$CRED_HOME/astudio" "$CRED_HOME/lobsterai"
+chmod 700 "$CRED_HOME" "$CRED_HOME/minimax" "$CRED_HOME/minimax/auth" "$CRED_HOME/lingxi" "$CRED_HOME/dumate" "$CRED_HOME/astudio" "$CRED_HOME/lobsterai"
 
 # ── 4. 检查四个服务的凭据 ──
 missing=0
@@ -110,6 +110,14 @@ else
   missing=$((missing+1))
 fi
 
+# LobsterAI：lobsterai.sqlite（登录态，可选——也可以不拷，在面板点「登录」或 set lobsterai）
+if [ -f "$CRED_HOME/lobsterai/lobsterai.sqlite" ]; then
+  ok "LobsterAI：lobsterai.sqlite 在"
+else
+  warn "LobsterAI：缺 lobsterai.sqlite（可选，不影响其他服务）"
+  echo "     本机拷：bash scripts/sync-to-vps.sh <ssh目标>（会自动带上），或面板点「登录」"
+fi
+
 [ "$missing" = 0 ] || warn "有 $missing 个服务缺凭据，装完插件后补上即可（不影响其他服务）"
 
 # ── 5. 装插件 ──
@@ -126,6 +134,7 @@ export MINIMAX_DATA_DIR="$CRED_HOME/minimax"
 export LINGXI_DATA_DIR="$CRED_HOME/lingxi"
 export DUMATE_DATA_DIR="$CRED_HOME/dumate"
 export ASTUDIO_DATA_DIR="$CRED_HOME/astudio"
+export LOBSTERAI_DATA_DIR="$CRED_HOME/lobsterai"
 
 # 只读：VPS 不刷新 MiniMax 的 refresh token
 # （RT 是一次性的，VPS 刷了本机那份就作废了）。

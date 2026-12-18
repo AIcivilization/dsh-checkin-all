@@ -394,7 +394,7 @@ function renderDetail() {
             <input type="checkbox" id="p-epic-show" checked><span class="track"><span class="knob"></span></span>
           </label>` : ''}</h2>
         <div class="head-actions">
-          ${canLogin && (!account.loggedIn || expiredNow || isBuddy || p.id === 'epic' || WINDOW_LOGIN_IDS.includes(p.id)) ? `<button class="btn tiny" id="btn-login">${p.id === 'epic' && account.linked ? '再加一个账号' : '登录'}</button>` : ''}
+          ${canLogin && (!account.loggedIn || expiredNow || isBuddy || p.id === 'epic' || p.id === 'lobsterai' || WINDOW_LOGIN_IDS.includes(p.id)) ? `<button class="btn tiny" id="btn-login">${p.id === 'epic' && account.linked ? '再加一个账号' : '登录'}</button>` : ''}
           ${canManual ? '<button class="btn tiny" id="btn-cred">配置凭据</button>' : ''}
           ${isQoder ? '<button class="btn tiny" id="btn-qoder">配置令牌</button>' : ''}
           ${isDoubao ? '<button class="btn tiny" id="btn-doubao">配置 Cookie</button>' : ''}

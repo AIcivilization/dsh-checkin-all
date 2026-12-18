@@ -573,6 +573,37 @@ test('LobsterAI：面板服务端 /login/submit 转发粘贴的回调地址', as
   }
 })
 
+test('LobsterAI：本机打开浏览器时面板不显示「粘贴回调地址」，VPS / 远程才显示', async () => {
+  const makeRunner = (opened) => ({
+    async loginStart() {
+      return {
+        userCode: '', verificationUri: 'https://lobsterai.youdao.com/portal#/login?x=1',
+        verificationUriComplete: 'https://lobsterai.youdao.com/portal#/login?x=1',
+        expiresInSec: 300, opened, product: 'LobsterAI', remote: true,
+        callbackUri: 'http://127.0.0.1:4567/auth/callback',
+      }
+    },
+    meta: () => [], metaAsync: async () => [],
+  })
+  const start = async (opened) => {
+    const handler = createHandler({ prefix: '', pkgRoot: process.cwd(), runner: makeRunner(opened), scheduler: null, version: 'test', log: () => {}, env: process.env })
+    const srv = createServer(handler)
+    await new Promise((resolve) => srv.listen(0, '127.0.0.1', resolve))
+    try {
+      const res = await fetch(`http://127.0.0.1:${srv.address().port}/login/start?id=lobsterai`, {
+        method: 'POST', headers: { 'content-type': 'application/json', 'x-dsh-checkin-all': '1' }, body: '{}',
+      })
+      return await res.json()
+    } finally {
+      await new Promise((resolve) => srv.close(resolve))
+    }
+  }
+  // 本机（请求来自 127.0.0.1）且浏览器打开了：回调能自动回来，不用粘贴
+  assert.equal((await start(true)).remote, false)
+  // 没打开浏览器（VPS / 无图形界面）：显示粘贴框
+  assert.equal((await start(false)).remote, true)
+})
+
 // ── 本机桌面端 / 版本号 ──
 
 test('LobsterAI：JWT 载荷解析（不验签）', () => {

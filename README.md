@@ -5,7 +5,7 @@
 [![license](https://img.shields.io/npm/l/dsh-checkin-all?style=flat-square&color=green)](./LICENSE)
 [![node](https://img.shields.io/node/v/dsh-checkin-all?style=flat-square&logo=node.js)](https://nodejs.org)
 [![dsh](https://img.shields.io/badge/dsh-%E2%89%A50.2.0-4B32C3?style=flat-square)](https://github.com/deepseek-ai/dsh)
-[![tests](https://img.shields.io/badge/tests-307%20passing-brightgreen?style=flat-square)](./test)
+[![tests](https://img.shields.io/badge/tests-308%20passing-brightgreen?style=flat-square)](./test)
 [![services](https://img.shields.io/badge/%E5%86%85%E7%BD%AE%E6%9C%8D%E5%8A%A1-15-2f6bff?style=flat-square)](#支持的服务)
 
 **签到 / 自动签到 / 每日签到 / 打卡 / 领积分 / 多账号 / DIY 自定义签到 / Epic 免费游戏 / 每周喜加一 / DeepSeek Harness 插件**
@@ -818,10 +818,11 @@ dsh-checkin-all set teleagent "整条 Cookie 串" --name 主号
 
 - **零配置**：本机装了 LobsterAI 桌面端并登录着的，自动**只读**它的 SQLite（macOS `~/Library/Application Support/LobsterAI/lobsterai.sqlite`，Windows `%APPDATA%\LobsterAI\`，Linux `~/.config/LobsterAI/`）里 `kv` 表的 `auth_tokens` / `auth_user`，不用重新登录
 - **也可以点「登录」**：在浏览器里打开 LobsterAI 门户登录页，登完回调到本机、自动换令牌保存，每登一次加一个账号（同一个账号再登录是更新那条）
-- **VPS / 远程登录**：回调地址是 `http://127.0.0.1:<随机端口>/auth/callback`，只在这台运行插件的机器上有效。插件跑在 VPS 上时，在你自己的电脑浏览器里登录完会**打不开**这个地址（正常现象）——把地址栏里那一整条地址（含 `code=…&state=…`）复制下来：
+- **VPS 上和其他服务一样**：本机 `bash scripts/sync-to-vps.sh <ssh目标>` 会把 `lobsterai.sqlite` 一起同步过去（`deploy-vps.sh` 生成的环境变量里带 `LOBSTERAI_DATA_DIR`），VPS 上不用登录、直接读就行；过期了重跑一次同步。想手动配也可以用 `dsh-checkin-all set lobsterai '<accessToken>,<refreshToken>'`（或面板「配置凭据」粘贴 `auth_tokens` 的 JSON）
+- **VPS / 远程点「登录」**：LobsterAI 门户只把授权码回调到 `http://127.0.0.1:<随机端口>/auth/callback`（官方桌面端就是这么登的，不像 WorkBuddy / OfficeAce 那样服务端按 state 轮询），所以远程时多一步：在你自己电脑的浏览器里登录完，页面会**打不开**这个 127.0.0.1 地址（正常现象），把地址栏里那一整条地址（含 `code=…&state=…`）复制回来——
   - 面板：登录弹窗下面的输入框粘贴 → 点「提交回调地址」
   - 命令行：`dsh-checkin-all login lobsterai` 后直接粘贴到终端回车
-  插件校验 state 后就会换令牌保存。也可以干脆不登录：在本机 LobsterAI 桌面端已登录的电脑上复制令牌，用 `dsh-checkin-all set lobsterai '<accessToken>,<refreshToken>'`（或面板「配置凭据」粘贴 `auth_tokens` 的 JSON），之后自动续期
+  插件校验 state 后就会换令牌保存。在本机（浏览器和插件同一台机器）点「登录」不需要粘贴，和别的服务一样自动完成
 - **多账号**：本机桌面端那个号 + 面板添加的号一起签；手动加了和本机同一个号的，以手动那条为准，不重复签
 - 令牌过期自动用 refreshToken 续期，新令牌写回 `secrets.json`（手动账号）或 `manual.lobsterai.localRefreshed`（本机账号，不改桌面端数据）；续期被拒显示「登录已过期」
 - 「今天」按**北京时间**算（活动时区 `Asia/Shanghai`）
