@@ -118,11 +118,11 @@ test('灵犀从任务列表里挑出签到任务', () => {
   assert.equal(pickDailyTask(null), null)
 })
 
-test('注册表里有十四个服务，元信息齐全', () => {
+test('注册表里有十五个服务，元信息齐全', () => {
   const providers = createProviders({ log: () => {} })
-  assert.deepEqual(providers.ids(), ['minimax', 'lingxi', 'dumate', 'astudio', 'qoder', 'trae', 'doubao', 'codearts', 'buddy', 'buddy-intl', 'xiaohuanxiong', 'teleagent', 'officeace', 'epic'])
+  assert.deepEqual(providers.ids(), ['minimax', 'lingxi', 'dumate', 'astudio', 'qoder', 'trae', 'doubao', 'codearts', 'buddy', 'buddy-intl', 'xiaohuanxiong', 'teleagent', 'officeace', 'epic', 'lobsterai'])
   const meta = providers.meta()
-  assert.equal(meta.length, 14)
+  assert.equal(meta.length, 15)
   const lingxi = meta.find(m => m.id === 'lingxi')
   assert.equal(lingxi.name, 'WPS 灵犀')
   assert.equal(lingxi.timeZoneMode, 'fixed')
@@ -1175,7 +1175,7 @@ test('自定义服务：导入后出现在卡片列表里', async () => {
 
   const providers = await createProvidersAsync({ log: () => {}, env })
   const meta = providers.meta()
-  assert.equal(meta.length, 15, '14 内置 + 1 自定义')
+  assert.equal(meta.length, 16, '15 内置 + 1 自定义')
   const card = meta.find(m => m.id === 'demoSite')
   assert.ok(card, '自定义卡片要出现')
   assert.equal(card.short, '演示')

@@ -362,11 +362,11 @@ function renderDetail() {
     ? `${new Date(last.at).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })} · ${last.message || last.outcome}`
     : ''
 
-  const canLogin = ['minimax', 'codearts', 'buddy', 'buddy-intl', 'xiaohuanxiong', 'teleagent', 'officeace', 'epic'].includes(p.id)
+  const canLogin = ['minimax', 'codearts', 'buddy', 'buddy-intl', 'xiaohuanxiong', 'teleagent', 'officeace', 'epic', 'lobsterai'].includes(p.id)
   // 浏览器授权式登录（没有设备码，弹窗里只显示「等待浏览器授权」）
-  const browserLogin = p.id === 'codearts' || p.id === 'buddy' || p.id === 'buddy-intl' || p.id === 'officeace' || WINDOW_LOGIN_IDS.includes(p.id)
+  const browserLogin = p.id === 'codearts' || p.id === 'buddy' || p.id === 'buddy-intl' || p.id === 'officeace' || p.id === 'lobsterai' || WINDOW_LOGIN_IDS.includes(p.id)
   // 支持手动配置凭据的服务
-  const canManual = ['lingxi', 'dumate', 'astudio', 'trae', 'codearts', 'xiaohuanxiong', 'teleagent'].includes(p.id)
+  const canManual = ['lingxi', 'dumate', 'astudio', 'trae', 'codearts', 'xiaohuanxiong', 'teleagent', 'lobsterai'].includes(p.id)
   // 只能登录、不能手填凭据，但也有多个账号要列出来（可删）
   const listOnly = p.id === 'officeace' || p.id === 'epic'
   const isDoubao = p.id === 'doubao'
@@ -383,6 +383,7 @@ function renderDetail() {
     codearts: '华为云 AK/SK：access_key_id,secret_access_key[,security_token]（逗号分隔）',
     xiaohuanxiong: 'xhx_token 的值，或整条 Cookie（不想手填就点上面的「登录」，弹窗口自己登）',
     teleagent: 'operationToken 的值，或整条 Cookie（不想手填就点上面的「登录」，弹窗口自己登）',
+    lobsterai: 'accessToken 或 accessToken,refreshToken（逗号分隔），也可以直接粘贴 {"accessToken":"…","refreshToken":"…"}',
   }[p.id]
 
   box.innerHTML = `
@@ -535,6 +536,7 @@ function renderDetail() {
         ? '点上面的「登录」用设备码登录 Epic（和电视、主机上登录一样），一次登录长期有效，之后每天自动查游戏库看领没领。插件只保存 Epic 发的设备凭据，不碰密码；改密码或在 Epic 账号设置里撤销后需要重新登录。删除只删本机记录。'
         : '每点一次上面的「登录」就加一个账号（同一个华为云项目再登录是更新那个账号）。每个账号各签各的，互不影响。'}</p>
       <div class="actions"><button class="btn" id="btn-cred-clear">清空全部</button><span id="cred-msg" class="hint"></span></div>` : `
+      ${p.id === 'lobsterai' ? `<p class="hint">这台电脑上装了 <b>LobsterAI 桌面端</b>并登录着的，会自动读它的登录状态（只读，不改 App 的数据），不用在这里配。要加别的号：点上面的「登录」在浏览器里授权一次，或手动粘贴令牌（accessToken 30 天、refreshToken 180 天，过期会自动续）。</p>` : ''}
       <div class="field">
         <label for="cred-value">${esc(manualHint)}</label>
         <textarea id="cred-value" rows="3" placeholder="${esc(manualHint)}"></textarea>
@@ -915,6 +917,42 @@ const CRED_FIELDS = {
     if (!text) return { error: '请粘贴 operationToken 或整条 Cookie' }
     if (text.includes('=')) return { cookie: text }
     return { cookie: `operationToken=${text}`, token: text }
+  },
+  // LobsterAI：JSON（桌面端 SQLite 里的 auth_tokens）或 accessToken[,refreshToken]；账号标识从 JWT 里读
+  lobsterai: (v) => {
+    const text = String(v || '').trim()
+    if (!text) return { error: '请粘贴 accessToken 或 accessToken,refreshToken' }
+    let accessToken = ''
+    let refreshToken = ''
+    if (text.startsWith('{')) {
+      try {
+        const j = JSON.parse(text)
+        accessToken = String(j.accessToken || j.access_token || '').trim()
+        refreshToken = String(j.refreshToken || j.refresh_token || '').trim()
+      } catch {
+        return { error: 'JSON 解析失败，应该是 {"accessToken":"…","refreshToken":"…"}' }
+      }
+    } else {
+      const parts = text.replace(/^Bearer\s+/i, '').split(/[\s,]+/).filter(Boolean)
+      accessToken = parts[0] || ''
+      refreshToken = parts[1] || ''
+    }
+    if (!accessToken) return { error: '没找到 accessToken' }
+    let userId = ''
+    let yid = ''
+    try {
+      const part = accessToken.split('.')[1] || ''
+      const b64 = part.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(part.length / 4) * 4, '=')
+      const payload = JSON.parse(atob(b64))
+      if (payload.sub !== undefined && payload.sub !== null && payload.sub !== '') userId = String(payload.sub)
+      if (typeof payload.yid === 'string' && payload.yid) yid = payload.yid
+    } catch { /* 不是 JWT 也不拦着，服务端会判 */ }
+    return {
+      accessToken,
+      ...(refreshToken ? { refreshToken } : {}),
+      ...(userId ? { userId } : {}),
+      ...(yid ? { yid } : {}),
+    }
   },
 }
 
@@ -1564,7 +1602,7 @@ async function startLogin(id, opts = {}) {
     const buddyLoginLabel = id === 'buddy-intl' ? '打开 WorkBuddy 国际版登录页 ↗' : '打开 WorkBuddy 登录页 ↗'
     $('#login-link').textContent = !isBrowserLogin
       ? (info.verificationUriComplete || info.verificationUri)
-      : (id === 'buddy' || id === 'buddy-intl' ? buddyLoginLabel : '打开华为云登录页 ↗')
+      : (id === 'buddy' || id === 'buddy-intl' ? buddyLoginLabel : id === 'lobsterai' ? '打开 LobsterAI 登录页 ↗' : '打开华为云登录页 ↗')
     // 独立窗口登录走的是插件自己开的那个窗口：给个官网链接反而误导（那边登录我们读不到 cookie）
     const isWindowLogin = WINDOW_LOGIN_IDS.includes(id)
     $('#login-link').style.display = isWindowLogin ? 'none' : ''
@@ -1577,7 +1615,7 @@ async function startLogin(id, opts = {}) {
           + `登录成功后窗口会自动关掉、凭据自动保存（${mins} 分钟内有效）。`
         $('#login-status').textContent = '等待你在那个窗口里登录…'
       } else {
-        const site = id === 'buddy' ? 'WorkBuddy 登录页' : id === 'buddy-intl' ? 'WorkBuddy 国际版登录页' : '华为云登录页'
+        const site = id === 'buddy' ? 'WorkBuddy 登录页' : id === 'buddy-intl' ? 'WorkBuddy 国际版登录页' : id === 'lobsterai' ? 'LobsterAI 登录页' : '华为云登录页'
         $('#login-hint').textContent = info.opened
           ? `已在浏览器打开${site}。在那里登录并同意授权，这个窗口会自动完成（${mins} 分钟内有效）。`
           : `浏览器没自动打开的话，点下面的链接登录并授权（${mins} 分钟内有效）。`
@@ -1647,7 +1685,7 @@ async function startLogin(id, opts = {}) {
         const r = await api(`/login/wait?id=${encodeURIComponent(id)}${qs}`, { method: 'POST' })
         if (r.ok) {
           $('#login').classList.add('hidden')
-          const who = id === 'buddy' ? 'WorkBuddy' : id === 'buddy-intl' ? 'WorkBuddy 国际版' : id === 'codearts' ? 'CodeArts' : id === 'officeace' ? 'OfficeAce' : (WINDOW_LOGIN_LABEL[id] || '服务')
+          const who = id === 'buddy' ? 'WorkBuddy' : id === 'buddy-intl' ? 'WorkBuddy 国际版' : id === 'codearts' ? 'CodeArts' : id === 'officeace' ? 'OfficeAce' : id === 'lobsterai' ? 'LobsterAI' : (WINDOW_LOGIN_LABEL[id] || '服务')
           banner(`${who} 登录成功，凭据已保存`, 'ok')
           await refresh()
         } else {

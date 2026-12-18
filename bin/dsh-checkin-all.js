@@ -3,7 +3,7 @@
 //
 //   dsh-checkin-all status              所有服务：登录状态 + 本周签到表 + 连续天数
 //   dsh-checkin-all checkin [服务]      立刻签到（--dry 只看不领）；不指定服务就全签
-//   dsh-checkin-all login [服务]        登录（minimax、epic 设备码 / codearts、buddy、buddy-intl 浏览器授权 / xiaohuanxiong、teleagent 弹窗口自登）
+//   dsh-checkin-all login [服务]        登录（minimax、epic 设备码 / codearts、buddy、buddy-intl、lobsterai 浏览器授权 / xiaohuanxiong、teleagent 弹窗口自登）
 //   dsh-checkin-all time 08:30          改自动签到时间
 //   dsh-checkin-all on | off            开 / 关自动签到
 //   dsh-checkin-all cron                给系统 crontab 用的静默签到
@@ -134,6 +134,7 @@ async function main() {
     else if (target === 'buddy' || target === 'buddy-intl') console.log(`登录成功，${result.product || 'WorkBuddy'} 凭据已保存`)
     else if (target === 'xiaohuanxiong') console.log(`登录成功，小浣熊凭据已保存（${result.account || '账号'}，当前 ${result.points ?? '?'} 积分）`)
     else if (target === 'teleagent') console.log(`登录成功，TeleAgent 凭据已保存（${result.account || '账号'}，当前 ${result.points ?? '?'} 积分）`)
+    else if (target === 'lobsterai') console.log(`登录成功，LobsterAI 凭据已保存${result.account ? `（${result.account}）` : ''}`)
     else console.log(`登录成功，凭据已写回 MiniMax Code（${result.expiresAt} 过期）`)
     return
   }
@@ -197,6 +198,7 @@ async function main() {
       console.error('  buddy-intl → access_token（国际版，等同 buddy --region intl）')
       console.error('  xiaohuanxiong → xhx_token 的值，或整条 Cookie')
       console.error('  teleagent → operationToken 的值，或整条 Cookie')
+      console.error('  lobsterai → accessToken，或 accessToken,refreshToken（逗号分隔；也可以直接粘贴 {"accessToken":"…","refreshToken":"…"}）')
       process.exitCode = 2
       return
     }
@@ -237,8 +239,37 @@ async function main() {
       entry = value.includes('=')
         ? { cookie: value }
         : { cookie: `operationToken=${value}`, token: value }
+    } else if (provider === 'lobsterai') {
+      // JSON（桌面端 SQLite 的 auth_tokens）或 accessToken[,refreshToken]
+      let accessToken = ''
+      let refreshToken = ''
+      if (value.startsWith('{')) {
+        try {
+          const j = JSON.parse(value)
+          accessToken = String(j.accessToken || j.access_token || '').trim()
+          refreshToken = String(j.refreshToken || j.refresh_token || '').trim()
+        } catch { /* 下面统一报错 */ }
+      } else {
+        const parts = value.replace(/^Bearer\s+/i, '').split(/[\s,]+/).filter(Boolean)
+        accessToken = parts[0] || ''
+        refreshToken = parts[1] || ''
+      }
+      if (!accessToken) {
+        console.error('LobsterAI 需要 accessToken（或 accessToken,refreshToken）')
+        process.exitCode = 2
+        return
+      }
+      let userId = ''
+      let yid = ''
+      try {
+        const part = accessToken.split('.')[1] || ''
+        const payload = JSON.parse(Buffer.from(part.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8'))
+        if (payload.sub !== undefined && payload.sub !== null && payload.sub !== '') userId = String(payload.sub)
+        if (typeof payload.yid === 'string' && payload.yid) yid = payload.yid
+      } catch { /* 不是 JWT 也不拦着 */ }
+      entry = { accessToken, ...(refreshToken ? { refreshToken } : {}), ...(userId ? { userId } : {}), ...(yid ? { yid } : {}) }
     } else {
-      console.error(`不认识的服务：${provider}（lingxi / dumate / astudio / trae / codearts / buddy / buddy-intl / xiaohuanxiong / teleagent）`)
+      console.error(`不认识的服务：${provider}（lingxi / dumate / astudio / trae / codearts / buddy / buddy-intl / xiaohuanxiong / teleagent / lobsterai）`)
       process.exitCode = 2
       return
     }
@@ -275,8 +306,8 @@ async function main() {
   console.log(`用法：
   dsh-checkin-all status              所有服务：登录状态 + 本周签到表
   dsh-checkin-all checkin [服务]      立刻签到（--dry 只看不领）
-  dsh-checkin-all login [服务]        登录（minimax、epic 设备码 / codearts、buddy、buddy-intl 浏览器授权 / xiaohuanxiong、teleagent 弹窗口自登）
-  dsh-checkin-all set <服务> <值>     手动配置凭据（lingxi/dumate/astudio/trae/codearts/buddy/buddy-intl/xiaohuanxiong/teleagent）
+  dsh-checkin-all login [服务]        登录（minimax、epic 设备码 / codearts、buddy、buddy-intl、lobsterai 浏览器授权 / xiaohuanxiong、teleagent 弹窗口自登）
+  dsh-checkin-all set <服务> <值>     手动配置凭据（lingxi/dumate/astudio/trae/codearts/buddy/buddy-intl/xiaohuanxiong/teleagent/lobsterai）
   dsh-checkin-all unset <服务>        删除某个服务的手动凭据
   dsh-checkin-all time 08:30          改自动签到时间
   dsh-checkin-all on | off            开 / 关自动签到
@@ -322,6 +353,15 @@ main().catch((error) => {
   }
   if (error.code === 'BUDDY_AUTH') {
     console.error('WorkBuddy 登录失效：重新点面板上的「登录」授权，或从对应站点（国内 copilot.tencent.com / 国际 www.workbuddy.ai）复制 access_token')
+  }
+  if (error.code === 'LOBSTERAI_NOT_CONFIGURED') {
+    console.error('LobsterAI 还没登录：打开 LobsterAI 桌面端登录一次，或跑 dsh-checkin-all login lobsterai，或点面板上的「登录」按钮')
+  }
+  if (error.code === 'LOBSTERAI_NEEDS_LOGIN') {
+    console.error('LobsterAI 登录过期：跑一次 dsh-checkin-all login lobsterai，或点面板上的「登录」重新授权')
+  }
+  if (error.code === 'LOBSTERAI_LOGIN_TIMEOUT') {
+    console.error('LobsterAI 登录超时：再跑一次 dsh-checkin-all login lobsterai（授权要在 5 分钟内完成）')
   }
   process.exitCode = 1
 })

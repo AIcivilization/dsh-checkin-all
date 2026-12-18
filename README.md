@@ -5,12 +5,12 @@
 [![license](https://img.shields.io/npm/l/dsh-checkin-all?style=flat-square&color=green)](./LICENSE)
 [![node](https://img.shields.io/node/v/dsh-checkin-all?style=flat-square&logo=node.js)](https://nodejs.org)
 [![dsh](https://img.shields.io/badge/dsh-%E2%89%A50.2.0-4B32C3?style=flat-square)](https://github.com/deepseek-ai/dsh)
-[![tests](https://img.shields.io/badge/tests-277%20passing-brightgreen?style=flat-square)](./test)
-[![services](https://img.shields.io/badge/%E5%86%85%E7%BD%AE%E6%9C%8D%E5%8A%A1-14-2f6bff?style=flat-square)](#支持的服务)
+[![tests](https://img.shields.io/badge/tests-303%20passing-brightgreen?style=flat-square)](./test)
+[![services](https://img.shields.io/badge/%E5%86%85%E7%BD%AE%E6%9C%8D%E5%8A%A1-15-2f6bff?style=flat-square)](#支持的服务)
 
 **签到 / 自动签到 / 每日签到 / 打卡 / 领积分 / 多账号 / DIY 自定义签到 / Epic 免费游戏 / 每周喜加一 / DeepSeek Harness 插件**
 
-每天自动给 **MiniMax Code**、**WPS 灵犀**、**百度 DuMate（搭子）**、**AStudio（星火）**、**Qoder**、**Trae**、**豆包**、**华为 CodeArts**、**腾讯 WorkBuddy**（国内版 / 国际版）、**商汤小浣熊**、**天翼 AI（TeleAgent）**、**OfficeAce（华为云）** 签到领积分；顺带盯着 **Epic 每周免费游戏**——本周送哪几款、你领了没，到点提醒，多账号各领各的。
+每天自动给 **MiniMax Code**、**WPS 灵犀**、**百度 DuMate（搭子）**、**AStudio（星火）**、**Qoder**、**Trae**、**豆包**、**华为 CodeArts**、**腾讯 WorkBuddy**（国内版 / 国际版）、**商汤小浣熊**、**天翼 AI（TeleAgent）**、**OfficeAce（华为云）**、**有道 LobsterAI** 签到领积分；顺带盯着 **Epic 每周免费游戏**——本周送哪几款、你领了没，到点提醒，多账号各领各的。
 
 **没在列表里的服务，可以自己 DIY 签到**——面板点「＋ 添加签到服务」，让 DSH 的 AI 帮你查接口，或直接贴一份 JSON，导入就变成新卡片。
 
@@ -24,7 +24,7 @@
 
 ## 四个重点能力
 
-### 1. 内置 14 个服务，开箱即用
+### 1. 内置 15 个服务，开箱即用
 
 各服务的登录方式见下方「支持的服务」。Windows 和 Linux 上使用 [Qoder](#qoder) 需要个人访问令牌（PAT）。
 
@@ -86,7 +86,7 @@ node bin/dsh-checkin-all.js set lingxi "<sid>" --name 小号
 
 **本机 App 登录的账号和面板添加的账号可以一起签。** 例如在 macOS 上，面板添加第二个 Qoder 账号后，本机 Qoder App 登录的账号仍会参与签到。
 
-支持多账号的：灵犀、DuMate、AStudio、Qoder、Trae、豆包、CodeArts、WorkBuddy（国内版 / 国际版）、小浣熊、TeleAgent、OfficeAce，以及**所有 DIY 的自定义服务**。
+支持多账号的：灵犀、DuMate、AStudio、Qoder、Trae、豆包、CodeArts、WorkBuddy（国内版 / 国际版）、小浣熊、TeleAgent、OfficeAce、LobsterAI，以及**所有 DIY 的自定义服务**。
 （MiniMax 例外：凭据是 App 的 OAuth 文件且 refresh token 一次性，不适合多账号。）
 
 ### 4. Epic 每周免费游戏：到点提醒，多账号各领各的
@@ -116,6 +116,7 @@ Epic 每周四（北京时间周五 0:00 前后）换一批免费游戏，忘了
 | 商汤小浣熊 | 点「登录」弹一个独立浏览器窗口，自己登录即自动取 token（也可手贴 Cookie） | 积分 | ✅ | **北京时间** |
 | 天翼 AI（TeleAgent） | 点「登录」弹一个独立浏览器窗口，自己登录即自动取 token（也可手贴 operationToken） | 积分 | ✅ | **北京时间** |
 | OfficeAce（华为云，实验） | 点「登录」用华为云账号在浏览器里登录（每登一次加一个账号） | 积分 | ✅ | **北京时间** |
+| 有道 LobsterAI | 自动读本机 LobsterAI 桌面端登录（只读），也可点「登录」在浏览器里授权，或手贴令牌 | 积分 | ✅ | **北京时间** |
 | Epic 免费游戏 | 可选：设备码登录 Epic（一次长期有效），自动查游戏库；不登录就手动标记 | 款 | ✅ | **北京时间** |
 | **自定义服务** | 面板「添加签到服务」，AI 生成或自己贴 JSON | 自定义 | ✅ | **北京时间** |
 
@@ -225,7 +226,7 @@ node bin/dsh-checkin-all.js unset lingxi   # 删除某个服务的手动凭据�
 
 ## 加新的签到服务（不写代码）
 
-内置 14 个服务，但外面还有一堆能签到的站点。面板底部有个 **「＋ 添加签到服务」**，
+内置 15 个服务，但外面还有一堆能签到的站点。面板底部有个 **「＋ 添加签到服务」**，
 点开有两条路：
 
 ### 方式一：让 DSH 的 AI 帮你做（推荐）
@@ -333,7 +334,7 @@ node bin/dsh-checkin-all.js set lingxi "<另一个 wps_sid>" --name 小号
 - **凭据 / 记账 / 设置文件读改写整段加锁**（进程内排队 + 跨进程锁文件）：续期写回、面板加账号、
   几个服务同时记账都不会互相覆盖。`secrets.json` 万一被改坏，会拒绝写入而不是当成空的把账号全清掉。
 
-支持多账号的：灵犀、DuMate、AStudio、Qoder、Trae、豆包、CodeArts、WorkBuddy、WorkBuddy 国际版、小浣熊、TeleAgent、OfficeAce。
+支持多账号的：灵犀、DuMate、AStudio、Qoder、Trae、豆包、CodeArts、WorkBuddy、WorkBuddy 国际版、小浣熊、TeleAgent、OfficeAce、LobsterAI。
 **MiniMax 例外**——它的凭据是 App 里的 OAuth 文件（`~/.minimax/auth/`），
 天然只有一份，且 refresh token 一次性，不适合手动塞多份 token。
 
@@ -797,6 +798,30 @@ dsh-checkin-all set teleagent "整条 Cookie 串" --name 主号
 - 登录失效时那个账号显示「需要重新登录」，不影响其他账号，也不会反复重试
 - 「今天」按**北京时间**算
 
+### 有道 LobsterAI
+
+有道 LobsterAI（`https://lobsterai.youdao.com/`）每天可以领一次「每日积分礼」（100 积分）。接口来自开源桌面端 `netease-youdao/LobsterAI`（`lib/providers/lobsterai.js`、`lib/providers/lobsterai-login.js`）：
+
+```
+活动位：GET  https://lobsterai-server.youdao.com/api/client-activities/slot?placement=desktop_sidebar
+             &clientVersion=<版本>&containerApiVersion=2&platform=darwin
+状态：  GET  /api/client-activities/<activityCode>/context?configRevision=<n>
+             （Authorization: Bearer <accessToken>；返回 claimedToday / claimedDays / rewardCredits / actions）
+领取：  POST /api/client-activities/<activityCode>/actions/check_in
+             body: { configRevision, idempotencyKey, payload: {} }
+             （已领时回 code 51104「活动奖励已领取」；51102 = 登录失效）
+登录：  门户 https://lobsterai.youdao.com/portal#/login?source=electron&redirect_uri=http://127.0.0.1:<端口>/auth/callback?return_to=…&state=…
+        → 本地回调拿 code → POST /api/auth/exchange { authCode } → { accessToken, refreshToken, user }
+续期：  POST /api/auth/refresh { refreshToken } → 新的 accessToken / refreshToken
+        （accessToken 30 天、refreshToken 180 天；旧 refreshToken 换完还能继续用）
+```
+
+- **零配置**：本机装了 LobsterAI 桌面端并登录着的，自动**只读**它的 SQLite（macOS `~/Library/Application Support/LobsterAI/lobsterai.sqlite`，Windows `%APPDATA%\LobsterAI\`，Linux `~/.config/LobsterAI/`）里 `kv` 表的 `auth_tokens` / `auth_user`，不用重新登录
+- **也可以点「登录」**：在浏览器里打开 LobsterAI 门户登录页，登完回调到本机、自动换令牌保存，每登一次加一个账号（同一个账号再登录是更新那条）
+- **多账号**：本机桌面端那个号 + 面板添加的号一起签；手动加了和本机同一个号的，以手动那条为准，不重复签
+- 令牌过期自动用 refreshToken 续期，新令牌写回 `secrets.json`（手动账号）或 `manual.lobsterai.localRefreshed`（本机账号，不改桌面端数据）；续期被拒显示「登录已过期」
+- 「今天」按**北京时间**算（活动时区 `Asia/Shanghai`）
+
 ### Epic 每周免费游戏
 
 Epic 每周免费游戏（`lib/providers/epic.js`、`lib/providers/epic-login.js`）是半自动的：插件只看列表、查游戏库、提醒，**不替你下单**（结账有风控和验证码，全自动既不稳也容易违反用户协议）：
@@ -857,6 +882,8 @@ ssh vps 'bash /opt/dsh-checkin-all/scripts/deploy-vps.sh /opt/dsh-checkin-all'
 | `ASTUDIO_DATA_DIR` | AStudio 用户数据目录（默认 `~/.acode/acode/userdata`） |
 | `ASTUDIO_VERSION` | AStudio 版本号（默认自动读 App 的版本，读不到用 `3.5.5`） |
 | `DSH_CHECKIN_ALL_QODER_ENV` | 设为 `1` 后允许使用 [Qoder 的 PAT 环境变量](#qoder)，默认关闭 |
+| `LOBSTERAI_DATA_DIR` | LobsterAI 桌面端数据目录（默认按系统找 `LobsterAI/lobsterai.sqlite`） |
+| `LOBSTERAI_VERSION` | 上报给 LobsterAI 活动接口的客户端版本（默认自动读 App 版本，读不到用 `2026.12.17`） |
 | `DSH_CHECKIN_ALL_READONLY` | `1` = 不刷新 refresh token |
 | `DSH_CHECKIN_ALL_HOME` | 插件自己的状态目录（默认 `~/.dsh/dsh-checkin-all`） |
 
@@ -882,6 +909,7 @@ node --test "test/*.test.js"
 `MiniMax Code` `WPS 灵犀` `百度 DuMate` `搭子` `AStudio` `星火` `Qoder` `Trae` `豆包`
 `华为 CodeArts` `华为云` `OfficeAce` `腾讯 WorkBuddy` `WorkBuddy 国际版` `workbuddy.ai` `CodeBuddy` `商汤小浣熊` `小浣熊` `xiaohuanxiong`
 `天翼 AI` `TeleAgent` `teleagent` `agent.teleai.com.cn`
+`有道` `有道 LobsterAI` `LobsterAI` `lobsterai` `lobsterai.youdao.com` `网易有道`
 `Epic Games` `Epic Games Store` `Epic游戏商城` `epicgames.com`
 
 **技术**
