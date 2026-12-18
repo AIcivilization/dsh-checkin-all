@@ -4,14 +4,16 @@ import assert from 'node:assert/strict'
 import { mkdtemp, rm, mkdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { createServer } from 'node:http'
 
 import {
   createLobsteraiProvider, loadAccounts, readLocalLogin, detectClientVersion, lobsteraiDbPath,
   jwtPayload, LOBSTERAI_CODES, LobsteraiError,
 } from '../lib/providers/lobsterai.js'
+import { createHandler } from '../lib/server.js'
 import {
   appendLoginParams, buildLoginUrl, exchangeAuthCode, refreshAccessToken, startLoginCallback,
-  newIdempotencyKey, LOBSTERAI_PORTAL_LOGIN,
+  newIdempotencyKey, parseCallbackInput, LOBSTERAI_PORTAL_LOGIN,
 } from '../lib/providers/lobsterai-login.js'
 import { addAccount, listAccounts, loadSecrets } from '../lib/checkin-secrets.js'
 
@@ -473,6 +475,101 @@ test('LobsterAI：取消浏览器登录会让 loginWait 立刻失败', async () 
     await assert.rejects(wait, (e) => e.code === 'LOBSTERAI_LOGIN_CANCELLED')
   } finally {
     await cleanup()
+  }
+})
+
+test('LobsterAI：解析粘贴回来的回调地址（整条地址 / 查询串 / 裸授权码 / 无效内容）', () => {
+  const url = 'http://127.0.0.1:54321/auth/callback?return_to=https%3A%2F%2Flobsterai.youdao.com%2Fportal%23%2Flogin&code=the-code&state=st-1'
+  assert.deepEqual(parseCallbackInput(url), { code: 'the-code', state: 'st-1' })
+  assert.deepEqual(parseCallbackInput('?code=c2&state=s2'), { code: 'c2', state: 's2' })
+  assert.deepEqual(parseCallbackInput('code=c3&state=s3'), { code: 'c3', state: 's3' })
+  assert.deepEqual(parseCallbackInput('  c4  '), { code: 'c4', state: '' })
+  // 贴成了门户登录页（没有 code）：标成 invalid
+  assert.equal(parseCallbackInput('https://lobsterai.youdao.com/portal#/login?source=electron').invalid, true)
+  assert.equal(parseCallbackInput('https://lobsterai.youdao.com/portal#/login?source=electron').code, '')
+  assert.deepEqual(parseCallbackInput(''), { code: '', state: '' })
+})
+
+test('LobsterAI：远程 / VPS 登录——把回调地址粘贴回来也能完成登录', async () => {
+  const { env, cleanup } = await tempHome()
+  try {
+    const fetchImpl = fakeFetch([
+      [/\/api\/auth\/exchange$/, ({ body }) => (
+        body.authCode === 'pasted-code'
+          ? jsonResponse({ code: 0, message: 'ok', data: { yid: 'yid-7', accessToken: ACCESS, refreshToken: REFRESH, userId: 210138, user: { id: 210138, nickname: 'vps-user', yid: 'yid-7' } } })
+          : jsonResponse({ code: 40102, message: '无效或已过期的授权码' })
+      )],
+    ])
+    const provider = createLobsteraiProvider({ log: () => {}, env, fetchImpl, opener: () => false })
+    const info = await provider.loginStart()
+    // loginStart 要告诉面板/CLI：回调是本地地址，可以粘贴回来
+    assert.equal(info.remote, true)
+    assert.match(info.callbackUri, /^http:\/\/127\.0\.0\.1:\d+\/auth\/callback$/)
+    const hashQ = new URLSearchParams(info.verificationUri.split('#')[1].split('?')[1])
+    const redirect = new URL(hashQ.get('redirect_uri'))
+    const state = hashQ.get('state')
+
+    const wait = provider.loginWait({ timeoutMs: 5000 })
+    // state 不对：拒绝，但登录还在等
+    await assert.rejects(
+      provider.loginSubmit(`${redirect.origin}${redirect.pathname}?code=pasted-code&state=wrong`),
+      (e) => e.code === 'LOBSTERAI_LOGIN_STATE',
+    )
+    // 没有 code（贴成了登录页地址）：拒绝
+    await assert.rejects(
+      provider.loginSubmit('https://lobsterai.youdao.com/portal#/login?source=electron'),
+      (e) => e.code === 'LOBSTERAI_LOGIN_STATE',
+    )
+    // 正确回调地址（带正确 state）
+    const submitted = await provider.loginSubmit(`${redirect.origin}${redirect.pathname}?code=pasted-code&state=${encodeURIComponent(state)}`)
+    assert.equal(submitted.ok, true)
+    const res = await wait
+    assert.equal(res.ok, true)
+    assert.equal(res.account, 'vps-user')
+    const accounts = await listAccounts('lobsterai', env)
+    assert.equal(accounts.length, 1)
+    assert.equal(accounts[0].accessToken, ACCESS)
+  } finally {
+    await cleanup()
+  }
+})
+
+test('LobsterAI：没有进行中的登录时粘贴回调地址会报错', async () => {
+  const { env, cleanup } = await tempHome()
+  try {
+    const provider = createLobsteraiProvider({ log: () => {}, env, fetchImpl: fakeFetch([]) })
+    await assert.rejects(provider.loginSubmit('http://127.0.0.1:1/auth/callback?code=x&state=y'), (e) => e.code === 'LOBSTERAI_NO_PENDING_LOGIN')
+  } finally {
+    await cleanup()
+  }
+})
+
+test('LobsterAI：面板服务端 /login/submit 转发粘贴的回调地址', async () => {
+  const calls = []
+  const runner = {
+    async loginSubmit(id, input) { calls.push({ id, input }); return { ok: true, message: '已收到授权码，正在完成登录…' } },
+    meta: () => [], metaAsync: async () => [],
+  }
+  const handler = createHandler({ prefix: '', pkgRoot: process.cwd(), runner, scheduler: null, version: 'test', log: () => {}, env: process.env })
+  const srv = createServer(handler)
+  await new Promise((resolve) => srv.listen(0, '127.0.0.1', resolve))
+  const port = srv.address().port
+  try {
+    // 没有自定义头：当成跨站请求拒绝
+    let res = await fetch(`http://127.0.0.1:${port}/login/submit?id=lobsterai`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ input: 'x' }),
+    })
+    assert.equal(res.status, 403)
+    res = await fetch(`http://127.0.0.1:${port}/login/submit?id=lobsterai`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-dsh-checkin-all': '1' },
+      body: JSON.stringify({ input: 'http://127.0.0.1:1234/auth/callback?code=c&state=s' }),
+    })
+    const json = await res.json()
+    assert.equal(json.ok, true)
+    assert.deepEqual(calls[0], { id: 'lobsterai', input: 'http://127.0.0.1:1234/auth/callback?code=c&state=s' })
+  } finally {
+    await new Promise((resolve) => srv.close(resolve))
   }
 })
 

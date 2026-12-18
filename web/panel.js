@@ -1592,6 +1592,21 @@ async function startLogin(id, opts = {}) {
     const isBrowserLogin = info.userCode === '' || info.userCode === undefined
     $('#login').classList.remove('hidden')
     $('#login-title').textContent = `登录 ${providerOf(id) ? providerOf(id).name : ''}`
+    // 回调是 127.0.0.1 本地地址的服务（LobsterAI）：VPS / 远程时浏览器打不开回调页，可以粘贴回调地址
+    const remoteCallback = Boolean(info.remote && info.callbackUri)
+    const pasteBox = $('#login-paste')
+    if (pasteBox) {
+      pasteBox.classList.toggle('hidden', !remoteCallback)
+      if (remoteCallback) {
+        if ($('#login-paste-hint')) {
+          $('#login-paste-hint').textContent =
+            `回调地址是 ${info.callbackUri}，只在这台运行插件的机器上有效。如果插件跑在 VPS / 另一台电脑上，`
+            + '浏览器登录完打不开这个地址是正常的：把地址栏里那一整条地址（http://127.0.0.1:…/auth/callback?code=…）复制下来，粘贴到下面提交即可。'
+        }
+        if ($('#login-callback-input')) $('#login-callback-input').value = ''
+        if ($('#login-paste-msg')) $('#login-paste-msg').textContent = ''
+      }
+    }
     // 浏览器授权式登录没有设备码：把码框藏起来，只留「去授权」链接
     const codeBox = $('#login-code') && $('#login-code').closest('.code-box')
     if (codeBox) codeBox.style.display = isBrowserLogin ? 'none' : ''
@@ -1616,9 +1631,10 @@ async function startLogin(id, opts = {}) {
         $('#login-status').textContent = '等待你在那个窗口里登录…'
       } else {
         const site = id === 'buddy' ? 'WorkBuddy 登录页' : id === 'buddy-intl' ? 'WorkBuddy 国际版登录页' : id === 'lobsterai' ? 'LobsterAI 登录页' : '华为云登录页'
-        $('#login-hint').textContent = info.opened
+        $('#login-hint').textContent = (info.opened
           ? `已在浏览器打开${site}。在那里登录并同意授权，这个窗口会自动完成（${mins} 分钟内有效）。`
-          : `浏览器没自动打开的话，点下面的链接登录并授权（${mins} 分钟内有效）。`
+          : `浏览器没自动打开的话，点下面的链接登录并授权（${mins} 分钟内有效）。`)
+          + (remoteCallback ? '插件跑在 VPS / 另一台电脑上时，浏览器登完打不开 127.0.0.1 回调地址是正常的，把地址栏里那一整条地址贴到下面提交即可。' : '')
         $('#login-status').textContent = '等待浏览器授权…'
       }
     } else {
@@ -1731,6 +1747,30 @@ function closeLogin() {
 /* ── 绑定 ── */
 
 $('#login-close').onclick = closeLogin
+const submitLoginCallback = async () => {
+  const input = (($('#login-callback-input') && $('#login-callback-input').value) || '').trim()
+  const msg = $('#login-paste-msg')
+  if (!input) { if (msg) msg.textContent = '先把浏览器地址栏里的地址粘贴进来'; return }
+  const btn = $('#login-callback-submit')
+  if (btn) btn.disabled = true
+  if (msg) msg.textContent = '提交中…'
+  try {
+    const r = await api(`/login/submit?id=${encodeURIComponent(loginTarget || CURRENT || 'lobsterai')}`, {
+      method: 'POST', body: { input },
+    })
+    if (r.ok) {
+      if (msg) msg.textContent = r.message || '已提交，正在完成登录…'
+      if ($('#login-callback-input')) $('#login-callback-input').value = ''
+    } else if (msg) {
+      msg.textContent = r.message || '提交失败'
+    }
+  } catch (e) {
+    if (msg) msg.textContent = `提交失败：${e.message}`
+  } finally {
+    if (btn) btn.disabled = false
+  }
+}
+if ($('#login-callback-submit')) $('#login-callback-submit').onclick = submitLoginCallback
 $('#copy-code').onclick = async () => {
   const code = $('#login-code').textContent
   try {

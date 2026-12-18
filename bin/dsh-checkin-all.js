@@ -126,10 +126,43 @@ async function main() {
     if (info.verificationUriComplete && info.verificationUriComplete !== info.verificationUri) {
       console.log(`（或直接打开 ${info.verificationUriComplete}）`)
     }
+    if (info.remote && info.callbackUri) {
+      console.log(`回调地址：${info.callbackUri}（只在这台机器上有效）`)
+      console.log('如果插件跑在 VPS / 另一台电脑：在浏览器里登录完会打不开这个 127.0.0.1 地址（正常现象），把地址栏里那一整条地址复制下来粘贴到下面回车即可。')
+    }
     console.log(browserFlow
       ? `等待浏览器授权…（${Math.round(info.expiresInSec / 60)} 分钟内有效）`
       : `等待确认…（${Math.round(info.expiresInSec / 60)} 分钟内有效）`)
-    const result = await runner.loginWait(target, { ...loginOpts, timeoutMs: info.expiresInSec * 1000 })
+    const waitPromise = runner.loginWait(target, { ...loginOpts, timeoutMs: info.expiresInSec * 1000 })
+    // 准备读 stdin 期间别让提前 reject 变成 unhandled rejection
+    waitPromise.catch(() => {})
+    // 回调是本地地址的服务（LobsterAI）：支持把浏览器地址栏里的回调地址粘贴回来（VPS / 远程登录）
+    let rl = null
+    if (info.remote && info.callbackUri) {
+      const { createInterface } = await import('node:readline')
+      rl = createInterface({ input: process.stdin, output: process.stdout, terminal: Boolean(process.stdin.isTTY) })
+      rl.on('line', async (line) => {
+        const text = line.trim()
+        if (!text) return
+        try {
+          const r = await runner.loginSubmit(target, text)
+          console.log(r.message || '已收到授权码，正在完成登录…')
+        } catch (error) {
+          console.error(`粘贴的回调地址没用上：${error.message}`)
+          if (rl && process.stdin.isTTY) rl.prompt()
+        }
+      })
+      if (process.stdin.isTTY) {
+        rl.setPrompt('粘贴回调地址后回车 > ')
+        rl.prompt()
+      }
+    }
+    let result
+    try {
+      result = await waitPromise
+    } finally {
+      if (rl) rl.close()
+    }
     if (target === 'codearts') console.log(`登录成功，华为云凭据已保存（${result.expiresAt} 过期）`)
     else if (target === 'buddy' || target === 'buddy-intl') console.log(`登录成功，${result.product || 'WorkBuddy'} 凭据已保存`)
     else if (target === 'xiaohuanxiong') console.log(`登录成功，小浣熊凭据已保存（${result.account || '账号'}，当前 ${result.points ?? '?'} 积分）`)

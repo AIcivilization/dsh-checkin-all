@@ -173,3 +173,19 @@ dsh-checkin-all checkin --dry   # 只看不签
 - [ ] `env.sh` 已接进 systemd（`systemctl show <服务> -p EnvironmentFiles`）
 - [ ] 本机 crontab 有定时同步（可选但建议）
 - [ ] 时区换算对（UTC 机器上灵犀/搭子设 01:00）
+
+
+---
+
+## 有道 LobsterAI（VPS 上怎么登录）
+
+VPS 上没有 LobsterAI 桌面端，也打不开本机浏览器，所以两种办法：
+
+1. **浏览器登录 + 粘贴回调地址**（不用把令牌拷来拷去）
+   - 在 VPS 上跑 `dsh-checkin-all login lobsterai`（或在面板点「登录」），把打印出来的登录链接复制到你自己电脑的浏览器里打开
+   - 登录完浏览器会跳到 `http://127.0.0.1:<端口>/auth/callback?code=…&state=…`，在你电脑上打不开是正常的
+   - 把地址栏里那一整条地址复制下来：命令行直接粘贴到终端回车（或面板登录弹窗下面的输入框提交），VPS 上的插件校验 state 后自动换令牌并保存
+2. **复制本机桌面端令牌**
+   - 在登录着 LobsterAI 桌面端的电脑上，把 `auth_tokens` 里的 `accessToken,refreshToken` 复制出来
+   - 在 VPS 上执行 `dsh-checkin-all set lobsterai '<accessToken>,<refreshToken>'`（或面板「配置凭据」粘贴 JSON）
+   - 令牌过期会自动续期（access 30 天 / refresh 180 天；旧 refreshToken 不作废，两台机器共用同一份令牌也不会互相踢掉）

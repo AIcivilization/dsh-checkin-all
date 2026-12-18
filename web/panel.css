@@ -322,6 +322,15 @@ body.cards-only .head-title:hover { opacity: 1; }
   border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2);
   color: var(--text); resize: vertical;
 }
+/* 登录弹窗里的「粘贴回调地址」区（VPS / 远程登录） */
+#login-paste { margin: 10px 0 4px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 8px; }
+#login-paste textarea {
+  width: 100%; box-sizing: border-box; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px; line-height: 1.55; padding: 8px 10px; margin-bottom: 6px;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2);
+  color: var(--text); resize: vertical;
+}
+#login-paste .actions { margin-top: 0; }
 .actions.end { justify-content: flex-end; margin-top: 12px; }
 
 /* ── 分组与折叠 ── */

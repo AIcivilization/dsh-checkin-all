@@ -51,6 +51,14 @@
     </div>
     <a id="login-link" class="link" target="_blank" rel="noreferrer">打开授权页面</a>
     <p id="login-status" class="hint">等待确认…</p>
+    <div id="login-paste" class="hidden">
+      <p class="muted" id="login-paste-hint"></p>
+      <textarea id="login-callback-input" rows="2" placeholder="粘贴登录完成后浏览器地址栏里的完整地址（http://127.0.0.1:…/auth/callback?code=…）"></textarea>
+      <div class="actions">
+        <button id="login-callback-submit" class="btn tiny primary">提交回调地址</button>
+        <span id="login-paste-msg" class="hint"></span>
+      </div>
+    </div>
     <div class="actions">
       <button id="login-close" class="btn">关闭</button>
     </div>
