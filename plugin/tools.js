@@ -73,7 +73,8 @@ export async function buildToolDefinitions({ runner, scheduler, config, state, p
         '自动签到领积分：给所有已配置的服务签到（MiniMax Code、WPS 灵犀、百度 DuMate、AStudio、Qoder、' +
         'Trae、豆包、华为 CodeArts、腾讯 WorkBuddy（含国际版）、商汤小浣熊、天翼 AI（TeleAgent）、OfficeAce（华为云），以及自定义服务）。' +
         '每个服务可以有多个账号，会逐个签、互不影响。' +
-        '今天还没签就签，签过了就说已经签过。用户说「签到」「帮我领积分」时用它；不指定服务就全签。',
+        '今天还没签就签，签过了就说已经签过。用户说「签到」「帮我领积分」时用它；不指定服务就全签。' +
+        '（Epic 每周免费游戏不在这里签到：它是半自动领取，在面板「Epic 每周免费游戏」卡片里看本周送哪几款、领没领。）',
       parameters: params({
         provider: {
           type: 'string',
@@ -107,7 +108,8 @@ export async function buildToolDefinitions({ runner, scheduler, config, state, p
       name: 'minimax_checkin_status',
       description:
         '查签到情况：每个服务（MiniMax Code、WPS 灵犀、DuMate、AStudio、Qoder、Trae、豆包、CodeArts、' +
-        'WorkBuddy、WorkBuddy 国际版、商汤小浣熊、天翼 AI（TeleAgent）、OfficeAce、自定义服务）的登录状态、连续签到天数、累计积分、本周签到表、下次自动签到时间。',
+        'WorkBuddy、WorkBuddy 国际版、商汤小浣熊、天翼 AI（TeleAgent）、OfficeAce、自定义服务）的登录状态、连续签到天数、累计积分、本周签到表、下次自动签到时间。' +
+        '（Epic 每周免费游戏是半自动领取、不算签到，不在本工具里；在面板的「Epic 每周免费游戏」卡片看本周送哪几款、各账号领没领。）',
       parameters: params({
         provider: {
           type: 'string',

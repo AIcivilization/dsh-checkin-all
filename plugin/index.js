@@ -1,7 +1,7 @@
 // plugin/index.js — dsh-checkin-all 的 DSH 插件（宿主端）
 //
 // 做三件事：
-//   1. 每天到点自动给 MiniMax Code 签到（lib/scheduler.js），签完记一笔（lib/store.js）
+//   1. 每天到点自动给各服务签到领积分，顺带检查 Epic 每周免费游戏（lib/scheduler.js），签完记一笔（lib/store.js）
 //   2. 把状态面板挂到 DSH 的 webServer（/api-dsh-checkin-all/*）+ 对话页右侧栏 + 设置页
 //   3. 注册 AI 工具：对话里说「帮我签到」「以后每天 8 点签」就能用
 //

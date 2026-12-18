@@ -1,4 +1,4 @@
-# dsh-checkin-all 的 dsh 插件：每天自动给 MiniMax Code 签到领积分。
+# dsh-checkin-all 的 dsh 插件：每天自动给各服务签到领积分，顺带提醒 Epic 每周免费游戏。
 # 面板挂在对话页右侧栏，设置里有一个「MiniMax 签到」分区。
 #
 # 可在 profile 的 cordis.patch.yml 里给 id: dsh-checkin-all 加 config：
