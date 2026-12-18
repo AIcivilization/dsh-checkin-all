@@ -5,7 +5,7 @@
 [![license](https://img.shields.io/npm/l/dsh-checkin-all?style=flat-square&color=green)](./LICENSE)
 [![node](https://img.shields.io/node/v/dsh-checkin-all?style=flat-square&logo=node.js)](https://nodejs.org)
 [![dsh](https://img.shields.io/badge/dsh-%E2%89%A50.2.0-4B32C3?style=flat-square)](https://github.com/deepseek-ai/dsh)
-[![tests](https://img.shields.io/badge/tests-310%20passing-brightgreen?style=flat-square)](./test)
+[![tests](https://img.shields.io/badge/tests-319%20passing-brightgreen?style=flat-square)](./test)
 [![services](https://img.shields.io/badge/%E5%86%85%E7%BD%AE%E6%9C%8D%E5%8A%A1-15-2f6bff?style=flat-square)](#支持的服务)
 
 **签到 / 自动签到 / 每日签到 / 打卡 / 领积分 / 多账号 / DIY 自定义签到 / Epic 免费游戏 / 每周喜加一 / DeepSeek Harness 插件**
@@ -392,6 +392,14 @@ x-signature: md5("<unix 秒>" + <盐> + "<请求体原文>")     # GET 的请求
    所以这里自己用 `redirect: 'manual'` 跟跳转、每一跳都带着 token 重发，才能看到服务真正的原因。
 
 未验证：盐与签名算法来自客户端 bundle 明文，服务端改版就要跟着换（`test/signin-sign.test.js` 会先红）。
+
+**2026-12-17 起：网关按 User-Agent 判「真客户端」**。非浏览器 UA（旧版发的 `MiniMaxCode`）调
+`claim` 仍会返回 HTTP 200，但那是**合成响应**——`claim_id` 约等于当前毫秒时间戳、`expire_at_ms`
+是 `now + 30 天`，积分不会进账本，面板却记成「签到成功」。现在 `lib/signin.js` 发官方桌面端的浏览器
+UA，并且 `lib/providers/minimax.js` 领完会读服务端账本（`GET /minimax-cloud/api/v1/credit/details`，
+`credit_type=2` 的当天入账）复核：账本没多出这一笔就不算签到成功，返回 `failed` 让调度稍后重试；
+面板显示已领但账本没有时也会用新 UA 再尝试补领。账本读不到时退回信接口结果并标明「未能复核」。
+`fetchCredits` 显式带 `page_size=100` 并翻页——默认每页只给 20 条，账本攒多了累计值会少算。
 
 **401 已经定论（2026-11-26 真签成功）**：签到服务只认**国内站**（`account.minimax.cn` 设备码登录，
 `prod/cn` 命名空间）签出来的 token；海外 `prod/en` 那份在 `agent.minimax.io` / `agent.minimax.cn` /
@@ -931,6 +939,7 @@ node --test "test/*.test.js"
 - [@lingkai0123](https://github.com/lingkai0123)：定位「设置 → 自动签到」页面空白的根因，并给出修复方案（[#2](https://github.com/AIcivilization/dsh-checkin-all/issues/2)）
 - [@ink1453](https://github.com/ink1453)：修复 MiniMax Code 签到 HTTP 400/401——补上网关签名头、处理 307 丢 token、厘清区域账号结论（[#3](https://github.com/AIcivilization/dsh-checkin-all/pull/3)）
 - [@appllove](https://github.com/appllove) 定位了 Windows 上 Qoder 桌面登录识别问题（[#4](https://github.com/AIcivilization/dsh-checkin-all/issues/4)），复现了换轮前误记「今天已签」的情况并提出修复方案（[#5](https://github.com/AIcivilization/dsh-checkin-all/issues/5)）。
+- [@TTcheng](https://github.com/TTcheng)：定位 MiniMax Code 12-17 起签到「合成成功响应」不入账的根因——网关按 User-Agent 判真客户端，并给出浏览器 UA 与账本复核方案（[#6](https://github.com/AIcivilization/dsh-checkin-all/issues/6)）。
 
 欢迎提 Issue 和 PR。
 
