@@ -104,6 +104,36 @@ function providerOf(id) {
   return (STATUS && STATUS.providers || []).find(p => p.id === id) || null
 }
 
+/* ── 服务图标：内置服务用 web/icons/ 下打包好的官方 logo；自定义服务等没有图标的用品牌色首字母兜底 ── */
+const ICON_FILES = {
+  minimax: 'minimax.png',
+  lingxi: 'lingxi.png',
+  dumate: 'dumate.png',
+  astudio: 'astudio.png',
+  qoder: 'qoder.png',
+  trae: 'trae.png',
+  doubao: 'doubao.png',
+  codearts: 'codearts.png',
+  buddy: 'buddy.png',
+  'buddy-intl': 'buddy.png',
+  xiaohuanxiong: 'xiaohuanxiong.png',
+  teleagent: 'teleagent.png',
+  officeace: 'officeace.png',
+  epic: 'epic.svg',
+  lobsterai: 'lobsterai.png',
+}
+function serviceIcon(p, cls = '') {
+  const file = ICON_FILES[p.id]
+  const raw = String(p.short || p.name || p.id || '?').trim()
+  const initial = esc((raw[0] || '?').toUpperCase())
+  const brand = esc(p.color || '#6b7280')
+  const fallback = `<span class="logo-fallback"${file ? ' style="display:none"' : ''}>${initial}</span>`
+  const img = file
+    ? `<img src="${BASE}/icons/${file}" alt="" loading="lazy" draggable="false" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex'">`
+    : ''
+  return `<span class="sicon${cls ? ` ${cls}` : ''}" style="--brand:${brand}" aria-hidden="true">${img}${fallback}</span>`
+}
+
 /** 一张卡片（两行紧凑布局） */
 function cardHTML(p, { dragging = false } = {}) {
   const st = p.state || {}
@@ -155,7 +185,7 @@ function cardHTML(p, { dragging = false } = {}) {
       role="button" tabindex="0"
       title="${esc(p.name)}｜${esc(loginText)}｜${esc(checkText)}${st.streak ? `｜连续 ${st.streak} 天` : ''}${on ? `｜每天 ${esc(p.config.time)}` : '｜自动签到已关闭'}">
     <div class="ihead">
-      <span class="iname">${esc(p.short)}</span>
+      <span class="iname">${serviceIcon(p)}<span class="iname-txt">${esc(p.short)}</span></span>
       <span class="istreak">${esc(streakText)}</span>
     </div>
     <div class="istat">
@@ -389,7 +419,7 @@ function renderDetail() {
   box.innerHTML = `
     <section class="card">
       <div class="card-head">
-        <h2 class="title-with-toggle">${esc(p.name)}${isEpic ? `
+        <h2 class="title-with-toggle">${serviceIcon(p, 'sicon-lg')}${esc(p.name)}${isEpic ? `
           <label class="toggle" title="关掉后首页不显示、不自动检查、不提醒，首页可随时再打开">
             <input type="checkbox" id="p-epic-show" checked><span class="track"><span class="knob"></span></span>
           </label>` : ''}</h2>
@@ -1247,7 +1277,7 @@ function renderEpicHome() {
     + (games && epicHoliday(games, upcoming || []) ? ' <span class="echip holiday">🎁 假日神秘游戏</span>' : '')
   box.innerHTML = `
     <div class="card-head">
-      <h2 class="ehome-title" id="ehome-toggle" role="button" tabindex="0" aria-expanded="${!folded}" title="${folded ? '点一下展开' : '点一下收起'}"><span class="chev">${folded ? '▸' : '▾'}</span>Epic 每周免费游戏 ${chip}</h2>
+      <h2 class="ehome-title" id="ehome-toggle" role="button" tabindex="0" aria-expanded="${!folded}" title="${folded ? '点一下展开' : '点一下收起'}"><span class="chev">${folded ? '▸' : '▾'}</span>${serviceIcon(p)}Epic 每周免费游戏 ${chip}</h2>
       <div class="head-actions">
         ${linked ? '' : '<button class="btn tiny" id="ehome-login" title="登录后自动查游戏库，领完不用手动标记">登录 Epic</button>'}
         <button class="btn tiny" id="ehome-more" title="登录账号、开关、领取记录">详情</button>

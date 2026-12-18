@@ -231,19 +231,43 @@ body.cards-only .head-title:hover { opacity: 1; }
   background: color-mix(in srgb, var(--brand, var(--accent)) 8%, var(--panel));
 }
 
-/* 第一行：彩色名字 + 连续天数 */
+/* 服务图标：官方 logo 放白底小圆角方块里（暗色模式下深色 logo 也看得清），没图标的用品牌色首字母 */
+.sicon {
+  width: 16px; height: 16px; flex: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 4px; overflow: hidden;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgba(127, 127, 127, .18);
+}
+.sicon img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.sicon.sicon-lg { width: 20px; height: 20px; border-radius: 5px; }
+.logo-fallback {
+  width: 100%; height: 100%;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--brand, #6b7280); color: #fff;
+  font-size: 9px; font-weight: 700; line-height: 1;
+}
+.sicon.sicon-lg .logo-fallback { font-size: 11px; }
+
+/* 第一行：图标 + 彩色名字 + 连续天数 */
 .ihead {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 6px;
   min-width: 0;
 }
 .iname {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   font-size: 12.5px;
   font-weight: 650;
   letter-spacing: -.01em;
   color: var(--brand, var(--accent));
+  min-width: 0;
+}
+.iname-txt {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -487,7 +511,7 @@ body.cards-only .foot { padding-bottom: 12px; }
 .epic-restore:hover { color: var(--accent); border-color: var(--accent); }
 
 /* 标题后面的小开关（Epic 总开关） */
-.title-with-toggle { display: inline-flex; align-items: center; gap: 10px; }
+.title-with-toggle { display: inline-flex; align-items: center; gap: 8px; }
 .toggle { display: inline-flex; align-items: center; cursor: pointer; }
 .toggle input { position: absolute; opacity: 0; width: 0; height: 0; }
 .toggle .track {
