@@ -180,17 +180,21 @@ function cardHTML(p, { dragging = false } = {}) {
 
   // Epic 是按周领游戏，「连续天数」没意义
   const streakText = st.streak && p.id !== 'epic' ? `连续 ${st.streak} 天` : ''
+  // 签到成功的那行字用绿色突出，失败用红色
+  const checkTone = checkMark.includes('cmark ok') ? ' ok-t' : checkMark.includes('cmark bad') ? ' bad-t' : ''
+  const loginTone = loginMark.includes('cmark bad') ? ' bad-t' : ''
   return `<div class="icard${p.id === CURRENT ? ' on' : ''}${dragging ? ' dragging' : ''}"
       data-id="${esc(p.id)}" draggable="true" style="--brand:${esc(p.color)}"
       role="button" tabindex="0"
       title="${esc(p.name)}｜${esc(loginText)}｜${esc(checkText)}${st.streak ? `｜连续 ${st.streak} 天` : ''}${on ? `｜每天 ${esc(p.config.time)}` : '｜自动签到已关闭'}">
-    <div class="ihead">
-      <span class="iname">${serviceIcon(p)}<span class="iname-txt">${esc(p.short)}</span></span>
-      <span class="istreak">${esc(streakText)}</span>
-    </div>
-    <div class="istat">
-      <span class="istat-item">${loginMark}<span class="itxt">${esc(loginText)}</span></span>
-      <span class="istat-item">${checkMark}<span class="itxt">${esc(checkText)}</span></span>
+    ${serviceIcon(p, 'sicon-xl')}
+    <div class="imeta">
+      <div class="ihead">
+        <span class="iname">${esc(p.short)}</span>
+        <span class="istreak">${esc(streakText)}</span>
+      </div>
+      <div class="srow${loginTone}">${loginMark}<span class="itxt">${esc(loginText)}</span></div>
+      <div class="srow${checkTone}">${checkMark}<span class="itxt">${esc(checkText)}</span></div>
     </div>
   </div>`
 }
