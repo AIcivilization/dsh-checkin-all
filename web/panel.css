@@ -470,7 +470,9 @@ body.cards-only .foot { padding-bottom: 12px; }
 }
 .egame.done { background: var(--ok-bg); border-color: var(--ok); }
 .eimg {
-  flex: 0 0 112px; width: 112px; height: 63px; object-fit: cover;
+  /* 高度跟着右侧文字块拉伸（不再固定 16:9 的 63px），封面不会被文字压得显小 */
+  flex: 0 0 112px; width: 112px; height: auto; min-height: 63px;
+  align-self: stretch; object-fit: cover;
   border-radius: 6px; background: var(--line);
 }
 .einfo { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
