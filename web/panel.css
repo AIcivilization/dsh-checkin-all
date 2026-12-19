@@ -235,11 +235,25 @@ body.cards-only .head-title:hover { opacity: 1; }
 .sicon {
   width: 16px; height: 16px; flex: none;
   display: inline-flex; align-items: center; justify-content: center;
-  border-radius: 4px; overflow: hidden;
+  border-radius: 4px; overflow: visible; position: relative;
   background: #fff;
   box-shadow: 0 0 0 1px rgba(127, 127, 127, .18);
 }
-.sicon img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.sicon img { width: 100%; height: 100%; object-fit: contain; display: block; border-radius: inherit; }
+.sicon .logo-fallback { border-radius: inherit; }
+/* WorkBuddy 国际版：淡青底 + 右下角「国际」角标，和国内版（白底蓝字）区分 */
+.sicon.sicon-intl {
+  background: linear-gradient(135deg, #ccfbf1, #dbeafe);
+  box-shadow: 0 0 0 1px rgba(13, 148, 136, .45);
+}
+.sicon-badge {
+  position: absolute; right: -5px; bottom: -5px;
+  padding: 1px 3px; border-radius: 4px;
+  font-size: 8px; font-weight: 700; line-height: 1.15; letter-spacing: 0;
+  background: #0d9488; color: #fff; white-space: nowrap;
+  box-shadow: 0 0 0 1.5px var(--panel, #fff);
+}
+.sicon.sicon-lg .sicon-badge { display: none; }
 .sicon.sicon-lg { width: 20px; height: 20px; border-radius: 5px; }
 .sicon.sicon-xl { width: 38px; height: 38px; border-radius: 10px; }
 .logo-fallback {
@@ -354,7 +368,7 @@ body.cards-only .head-title:hover { opacity: 1; }
 .actions.end { justify-content: flex-end; margin-top: 12px; }
 
 /* ── 分组与折叠 ── */
-.igroup { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; }
+.igroup { display: grid; grid-template-columns: repeat(auto-fill, minmax(172px, 1fr)); gap: 8px; }
 .igroup.hidden { display: none; }
 .igroup-toggle {
   appearance: none; font-family: inherit; cursor: pointer;

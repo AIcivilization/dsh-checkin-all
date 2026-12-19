@@ -131,7 +131,9 @@ function serviceIcon(p, cls = '') {
   const img = file
     ? `<img src="${BASE}/icons/${file}" alt="" loading="lazy" draggable="false" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex'">`
     : ''
-  return `<span class="sicon${cls ? ` ${cls}` : ''}" style="--brand:${brand}" aria-hidden="true">${img}${fallback}</span>`
+  // 国际版和国内版共用同一个 logo：给国际版叠一个「国际」角标，卡片和标题里都能一眼分开
+  const badge = p.id === 'buddy-intl' ? '<span class="sicon-badge">国际</span>' : ''
+  return `<span class="sicon${cls ? ` ${cls}` : ''}${badge ? ' sicon-intl' : ''}" style="--brand:${brand}" aria-hidden="true">${img}${fallback}${badge}</span>`
 }
 
 /** 一张卡片（两行紧凑布局） */
