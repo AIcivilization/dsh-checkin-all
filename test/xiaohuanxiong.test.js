@@ -7,7 +7,7 @@ import { join } from 'node:path'
 
 import {
   authOf, tokenFromCookie, deviceIdOf, findTodayGrant, findTodayExpire,
-  normalizeXhxPanel, describeXhxPanel, createXiaohuanxiongProvider, FREE_DAILY_POINTS,
+  normalizeXhxPanel, describeXhxPanel, createXiaohuanxiongProvider, FREE_DAILY_POINTS, parseDailyPointClaim,
 } from '../lib/providers/xiaohuanxiong.js'
 import { cookieHeaderFrom, looksLoggedIn, chromeExecutable, waitForLogin } from '../lib/providers/xiaohuanxiong-login.js'
 import { addAccount, listAccounts } from '../lib/checkin-secrets.js'
@@ -448,4 +448,214 @@ test('小浣熊登录：轮询到窗口关闭立刻报错（不会挂到超时�
   const started = Date.now()
   await assert.rejects(p, (error) => error.code === 'XHX_WINDOW_CLOSED')
   assert.ok(Date.now() - started < 3_000, '应该在窗口关掉后马上返回')
+})
+
+// ── 两步领取：setting_info 激活会话 + points/grant 领积分（#8） ──
+
+/** 起一个带账号的临时环境；mock fetch 由 handler 决定返回 */
+async function withXhxAccount(account, fn) {
+  const home = await mkdtemp(join(tmpdir(), 'xhx-'))
+  const env = { ...process.env, DSH_CHECKIN_ALL_HOME: home }
+  const origFetch = globalThis.fetch
+  try {
+    await addAccount('xiaohuanxiong', account, env)
+    await fn({ env, setFetch: (fnFetch) => { globalThis.fetch = fnFetch } })
+  } finally {
+    globalThis.fetch = origFetch
+    await rm(home, { recursive: true, force: true })
+  }
+}
+
+function xhxJson(body, status = 200) {
+  return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+}
+
+test('小浣熊：parseDailyPointClaim 解析 setting_info 的 daily_point_claim', () => {
+  const claimed = parseDailyPointClaim({ json: { code: 0, data: { daily_point_claim: { enabled: true, status: 'claimed', points: 300 } } } })
+  assert.deepEqual(claimed, { enabled: true, status: 'claimed', points: 300, claimed: true })
+  const open = parseDailyPointClaim({ json: { code: 0, data: { daily_point_claim: { enabled: true, status: 'available', points: 300 } } } })
+  assert.equal(open.claimed, false)
+  assert.equal(parseDailyPointClaim({ json: { code: 0, data: {} } }), null)
+  assert.equal(parseDailyPointClaim(null), null)
+})
+
+test('小浣熊：心跳没触发到账时走 setting_info + points/grant 两步领取', async () => {
+  await withXhxAccount({ cookie: 'xhx_token=tok', name: '主号' }, async ({ env, setFetch }) => {
+    let granted = false
+    const calls = []
+    const seen = {}
+    setFetch(async (url, init = {}) => {
+      const path = String(url).replace('https://xiaohuanxiong.com', '')
+      const method = init.method || 'GET'
+      calls.push(`${method} ${path}`)
+      if (path.startsWith('/api/web/points/v1/balance')) {
+        return xhxJson({ code: 0, data: { available_points: granted ? 300 : 0, user_category: 'toc' } })
+      }
+      if (path.startsWith('/api/web/points/v2/bills')) {
+        return xhxJson({ code: 0, data: { items: granted ? [grantItem(300)] : [] } })
+      }
+      if (path.startsWith('/api/web/auth/v1/devices_current_heartbeat')) {
+        return xhxJson({ code: 0, data: {} }) // 心跳不再触发发放
+      }
+      if (path === '/api/web/office/v3/setting_info') {
+        seen.settingHeaders = init.headers
+        return xhxJson({ code: 0, data: { daily_point_claim: { enabled: true, status: 'available', points: 300 } } })
+      }
+      if (path === '/api/web/desktop/v1/login/points/grant') {
+        seen.grantHeaders = init.headers
+        seen.grantBody = init.body
+        assert.equal(method, 'POST')
+        granted = true
+        return xhxJson({ code: 0, data: { granted: true, popup: { points: 300 } } })
+      }
+      return xhxJson({ code: 404, message: 'not found' }, 404)
+    })
+
+    const r = await createXiaohuanxiongProvider({ env, grantRetryMs: 0 }).run({ trigger: 'manual' })
+    assert.equal(r.ok, true)
+    assert.equal(r.outcome, 'claimed')
+    assert.equal(r.points, 300)
+    // 两步顺序：setting_info 先于 grant
+    const iSetting = calls.indexOf('GET /api/web/office/v3/setting_info')
+    const iGrant = calls.indexOf('POST /api/web/desktop/v1/login/points/grant')
+    assert.ok(iSetting >= 0 && iGrant > iSetting, `调用顺序不对：${calls.join(' | ')}`)
+    // 头：setting 报 web 平台，grant 报桌面平台，都带 v 版本头和设备 ID，个人号不带 X-Org-Code
+    assert.equal(seen.settingHeaders['x-client-platform'], 'web')
+    assert.equal(seen.grantHeaders['x-client-platform'], 'desktop-windows')
+    assert.match(seen.settingHeaders['x-client-version'], /^v\d+/)
+    assert.match(seen.grantHeaders['x-client-version'], /^v\d+/)
+    assert.ok(seen.grantHeaders['x-client-device-id'])
+    assert.equal(seen.grantHeaders['x-org-code'], undefined)
+    assert.equal(seen.grantBody, '{}')
+  })
+})
+
+test('小浣熊：团队号走 org 的 setting_info 路径并带 X-Org-Code', async () => {
+  await withXhxAccount({ cookie: 'xhx_token=tok', org_code: 'org-42' }, async ({ env, setFetch }) => {
+    let granted = false
+    const paths = []
+    const orgs = []
+    setFetch(async (url, init = {}) => {
+      const path = String(url).replace('https://xiaohuanxiong.com', '')
+      paths.push(path)
+      if (path.startsWith('/api/web/points/v1/balance')) return xhxJson({ code: 0, data: { available_points: granted ? 300 : 0 } })
+      if (path.startsWith('/api/web/points/v2/bills')) return xhxJson({ code: 0, data: { items: granted ? [grantItem(300)] : [] } })
+      if (path.startsWith('/api/web/auth/v1/devices_current_heartbeat')) return xhxJson({ code: 0, data: {} })
+      if (path === '/api/web/org/user/office/v1/setting_info') {
+        orgs.push(init.headers['x-org-code'])
+        return xhxJson({ code: 0, data: { daily_point_claim: { enabled: true, status: 'available', points: 300 } } })
+      }
+      if (path === '/api/web/desktop/v1/login/points/grant') {
+        orgs.push(init.headers['x-org-code'])
+        granted = true
+        return xhxJson({ code: 0, data: { granted: true, popup: { points: 300 } } })
+      }
+      return xhxJson({ code: 404, message: 'not found' }, 404)
+    })
+    const r = await createXiaohuanxiongProvider({ env, grantRetryMs: 0 }).run({})
+    assert.equal(r.outcome, 'claimed')
+    assert.ok(paths.includes('/api/web/org/user/office/v1/setting_info'))
+    assert.deepEqual(orgs, ['org-42', 'org-42'])
+  })
+})
+
+test('小浣熊：setting_info 500 不阻断 grant，grant 成功仍算 claimed', async () => {
+  await withXhxAccount({ cookie: 'xhx_token=tok' }, async ({ env, setFetch }) => {
+    let granted = false
+    let grantCalled = false
+    setFetch(async (url, init = {}) => {
+      const path = String(url).replace('https://xiaohuanxiong.com', '')
+      if (path.startsWith('/api/web/points/v1/balance')) return xhxJson({ code: 0, data: { available_points: granted ? 300 : 0 } })
+      if (path.startsWith('/api/web/points/v2/bills')) return xhxJson({ code: 0, data: { items: granted ? [grantItem(300)] : [] } })
+      if (path.startsWith('/api/web/auth/v1/devices_current_heartbeat')) return xhxJson({ code: 0, data: {} })
+      if (path === '/api/web/office/v3/setting_info') return xhxJson({ code: 500, message: 'boom' }, 500)
+      if (path === '/api/web/desktop/v1/login/points/grant') {
+        grantCalled = true
+        granted = true
+        return xhxJson({ code: 0, data: { granted: true, popup: { points: 300 } } })
+      }
+      return xhxJson({ code: 404 }, 404)
+    })
+    const r = await createXiaohuanxiongProvider({ env, grantRetryMs: 0 }).run({})
+    assert.equal(grantCalled, true)
+    assert.equal(r.outcome, 'claimed')
+    assert.equal(r.points, 300)
+  })
+})
+
+test('小浣熊：grant 返回 granted:false（今日已领过）算 already_claimed，不当失败', async () => {
+  await withXhxAccount({ cookie: 'xhx_token=tok' }, async ({ env, setFetch }) => {
+    setFetch(async (url) => {
+      const path = String(url).replace('https://xiaohuanxiong.com', '')
+      if (path.startsWith('/api/web/points/v1/balance')) return xhxJson({ code: 0, data: { available_points: 300 } })
+      if (path.startsWith('/api/web/points/v2/bills')) return xhxJson({ code: 0, data: { items: [] } })
+      if (path.startsWith('/api/web/auth/v1/devices_current_heartbeat')) return xhxJson({ code: 0, data: {} })
+      if (path === '/api/web/office/v3/setting_info') {
+        return xhxJson({ code: 0, data: { daily_point_claim: { enabled: true, status: 'claimed', points: 300 } } })
+      }
+      if (path === '/api/web/desktop/v1/login/points/grant') return xhxJson({ code: 0, data: { granted: false } })
+      return xhxJson({ code: 404 }, 404)
+    })
+    const r = await createXiaohuanxiongProvider({ env, grantRetryMs: 0 }).run({})
+    assert.equal(r.ok, true)
+    assert.equal(r.outcome, 'already_claimed')
+    assert.equal(r.points, 300)
+    assert.equal(r.panel.claimable, false)
+    assert.match(r.message, /已经领过/)
+  })
+})
+
+test('小浣熊：grant 返回 401 转成 needs_login', async () => {
+  await withXhxAccount({ cookie: 'xhx_token=tok' }, async ({ env, setFetch }) => {
+    setFetch(async (url) => {
+      const path = String(url).replace('https://xiaohuanxiong.com', '')
+      if (path.startsWith('/api/web/points/v1/balance')) return xhxJson({ code: 0, data: { available_points: 0 } })
+      if (path.startsWith('/api/web/points/v2/bills')) return xhxJson({ code: 0, data: { items: [] } })
+      if (path.startsWith('/api/web/auth/v1/devices_current_heartbeat')) return xhxJson({ code: 0, data: {} })
+      if (path === '/api/web/office/v3/setting_info') return xhxJson({ code: 0, data: {} })
+      if (path === '/api/web/desktop/v1/login/points/grant') return xhxJson({ code: 200003, message: 'authorization_verify_error' }, 401)
+      return xhxJson({ code: 404 }, 404)
+    })
+    const r = await createXiaohuanxiongProvider({ env, grantRetryMs: 0 }).run({})
+    assert.equal(r.ok, false)
+    assert.equal(r.outcome, 'needs_login')
+    assert.match(r.message, /xhx_token/)
+  })
+})
+
+test('小浣熊：grant 5xx / 网络失败按 not_yet 稍后重试', async () => {
+  await withXhxAccount({ cookie: 'xhx_token=tok' }, async ({ env, setFetch }) => {
+    setFetch(async (url) => {
+      const path = String(url).replace('https://xiaohuanxiong.com', '')
+      if (path.startsWith('/api/web/points/v1/balance')) return xhxJson({ code: 0, data: { available_points: 0 } })
+      if (path.startsWith('/api/web/points/v2/bills')) return xhxJson({ code: 0, data: { items: [] } })
+      if (path.startsWith('/api/web/auth/v1/devices_current_heartbeat')) return xhxJson({ code: 0, data: {} })
+      if (path === '/api/web/office/v3/setting_info') return xhxJson({ code: 0, data: {} })
+      if (path === '/api/web/desktop/v1/login/points/grant') return xhxJson({ code: 500, message: 'internal error' }, 500)
+      return xhxJson({ code: 404 }, 404)
+    })
+    const r = await createXiaohuanxiongProvider({ env, grantRetryMs: 0 }).run({})
+    assert.equal(r.ok, true)
+    assert.equal(r.outcome, 'not_yet')
+    assert.match(r.message, /稍后再试/)
+  })
+})
+
+test('小浣熊：面板读流水为空时用 setting_info 的 daily_point_claim 显示已领', async () => {
+  await withXhxAccount({ cookie: 'xhx_token=tok' }, async ({ env, setFetch }) => {
+    setFetch(async (url) => {
+      const path = String(url).replace('https://xiaohuanxiong.com', '')
+      if (path.startsWith('/api/web/points/v1/balance')) return xhxJson({ code: 0, data: { available_points: 13869, user_category: 'toc' } })
+      if (path.startsWith('/api/web/points/v2/bills')) return xhxJson({ code: 0, data: { items: [] } })
+      if (path === '/api/web/office/v3/setting_info') {
+        return xhxJson({ code: 0, data: { daily_point_claim: { enabled: true, status: 'claimed', points: 300 }, available_points: 13869 } })
+      }
+      return xhxJson({ code: 404 }, 404)
+    })
+    const panel = await createXiaohuanxiongProvider({ env }).panel()
+    assert.equal(panel.claimable, false)
+    assert.equal(panel.today.status, 3)
+    assert.equal(panel.dailyGrantPoints, 300)
+    assert.equal(panel.accountCredits, 13869)
+  })
 })

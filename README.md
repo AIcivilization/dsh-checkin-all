@@ -5,7 +5,7 @@
 [![license](https://img.shields.io/npm/l/dsh-checkin-all?style=flat-square&color=green)](./LICENSE)
 [![node](https://img.shields.io/node/v/dsh-checkin-all?style=flat-square&logo=node.js)](https://nodejs.org)
 [![dsh](https://img.shields.io/badge/dsh-%E2%89%A50.2.0-4B32C3?style=flat-square)](https://github.com/deepseek-ai/dsh)
-[![tests](https://img.shields.io/badge/tests-319%20passing-brightgreen?style=flat-square)](./test)
+[![tests](https://img.shields.io/badge/tests-327%20passing-brightgreen?style=flat-square)](./test)
 [![services](https://img.shields.io/badge/%E5%86%85%E7%BD%AE%E6%9C%8D%E5%8A%A1-15-2f6bff?style=flat-square)](#支持的服务)
 
 **签到 / 自动签到 / 每日签到 / 打卡 / 领积分 / 多账号 / DIY 自定义签到 / Epic 免费游戏 / 每周喜加一 / DeepSeek Harness 插件**
@@ -705,16 +705,22 @@ POST {endpoint}/v2/billing/meter/get-user-resource         余额
 - **当天登录一次**，有效期就从「当天 24:00」延长到 **7 天**（这就是「打卡」的全部意义）
 - 免费版 300 积分/日；个人升级版 500/日 + 10000/月；企业版 1000/日/人 + 30000/月
 
-所以插件的「签到」= 用你的登录态读一遍账户，确认今天的额度到账了、顺手发一次心跳续期：
+所以插件的「签到」= 用你的登录态读一遍账户，确认今天的额度到账了、顺手发一次心跳续期；
+如果流水里还没有今天的 `daily_grant`，再按官方桌面端的**两步领取**补一次：
 
 ```
 GET  /api/web/points/v1/balance                                余额（available_points / user_category）
 GET  /api/web/points/v2/bills?paging.limit=20&type=all         积分流水（biz_type=daily_grant / daily_expire）
 POST /api/web/auth/v1/devices_current_heartbeat                登录心跳（当日登录 → 有效期延长到 7 天）
+GET  /api/web/office/v3/setting_info                           激活当日 Web 会话（团队号走 /api/web/org/user/office/v1/setting_info）
+POST /api/web/desktop/v1/login/points/grant                    领取每日积分（空 body，返回 data.granted）
 ```
 
 判定：流水里今天有 `biz_type=daily_grant` → `already_claimed`（已到账，不动）；
-没有 → 发心跳 → 再查一次流水，到账了就 `claimed`，还没到就 `not_yet`（服务端延迟，稍后自动重试）。
+没有 → 发心跳 → 再查一次流水，到账了就 `claimed`；还没到 → `setting_info` + `points/grant` 两步领取：
+`granted:true` 本次领到（`claimed`），`granted:false` 今日已领过（`already_claimed`），
+都还没成 / 5xx / 网络错误 → `not_yet`（稍后自动重试）；401 仍转 `needs_login`。
+面板读流水为空时也会看 `setting_info` 的 `daily_point_claim`（`status=claimed` 即显示已领）。
 
 **登录：点卡片上的「登录」，弹一个窗口，你自己登（`lib/providers/xiaohuanxiong-login.js`）**
 
@@ -940,6 +946,7 @@ node --test "test/*.test.js"
 - [@ink1453](https://github.com/ink1453)：修复 MiniMax Code 签到 HTTP 400/401——补上网关签名头、处理 307 丢 token、厘清区域账号结论（[#3](https://github.com/AIcivilization/dsh-checkin-all/pull/3)）
 - [@appllove](https://github.com/appllove) 定位了 Windows 上 Qoder 桌面登录识别问题（[#4](https://github.com/AIcivilization/dsh-checkin-all/issues/4)），复现了换轮前误记「今天已签」的情况并提出修复方案（[#5](https://github.com/AIcivilization/dsh-checkin-all/issues/5)）。
 - [@TTcheng](https://github.com/TTcheng)：定位 MiniMax Code 12-17 起签到「合成成功响应」不入账的根因——网关按 User-Agent 判真客户端，并给出浏览器 UA 与账本复核方案（[#6](https://github.com/AIcivilization/dsh-checkin-all/issues/6)）。
+- [@xiedou9](https://github.com/xiedou9)：指出小浣熊每日积分需要 `setting_info` + `points/grant` 两步领取（只发心跳会拿不到当日积分），并核对官方客户端与接口依据（[#8](https://github.com/AIcivilization/dsh-checkin-all/issues/8)）。
 
 欢迎提 Issue 和 PR。
 
