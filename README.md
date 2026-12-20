@@ -112,7 +112,7 @@ Epic 每周四（北京时间周五 0:00 前后）换一批免费游戏，忘了
 | [Qoder](#qoder) | 面板或环境变量提供 PAT，macOS 也支持本机 App 登录 | 积分 | ✅ | **北京时间 10:00 起** |
 | Trae | 本机 Trae App / Trae CLI 登录（自动读），也可面板加令牌 | 积分 | ✅ | **北京时间** |
 | 豆包 | 登录 Cookie（面板「配置 Cookie」，或从本机豆包/浏览器读） | 额度 | ✅ | **北京时间** |
-| 华为 CodeArts | 浏览器登录（点一下授权，自动拿 AK/SK；也可手填） | 积分 | ✅ | **北京时间** |
+| 华为 CodeArts | 浏览器登录（自动续期；也可手填 AK/SK） | 积分 | ✅ | **北京时间** |
 | 腾讯 WorkBuddy | 浏览器登录（点一下授权，打开国内版授权页；也可手贴 token） | 积分 | ✅ | **北京时间** |
 | 腾讯 WorkBuddy 国际版 | 浏览器登录（点一下授权，打开国际版 `workbuddy.ai` 授权页；也可手贴 token） | 积分 | ✅ | **北京时间** |
 | 商汤小浣熊 | 点「登录」弹一个独立浏览器窗口，自己登录即自动取 token（也可手贴 Cookie） | 积分 | ✅ | **北京时间** |
@@ -619,22 +619,32 @@ POST .../v1/ops/claim   {"campaignId":"1","channel":"IDE"}                      
 POST .../v1/ops/confirm {"campaignId":"1"}                                                 确认
 ```
 
-- 凭据：**点面板的「登录」按钮，浏览器授权一次就有了**，不用手抠 AK/SK。
-  也可以手动配 `{ access_key_id, secret_access_key, security_token? }` 或 `set codearts`
+- 凭据：**点面板的「登录」按钮，浏览器授权一次，之后自动续期**，不用手抠 AK/SK。
+  旧版 ticket 登录和手动配置的 `{ access_key_id, secret_access_key, security_token? }` 仍兼容，
+  但它们没有 `refresh_token`，临时凭据到期后需要重新授权。
 
 #### 浏览器登录怎么走的
 
-和官方 CodeArts 插件同一条链路（`lib/providers/codearts-login.js`）：
+新版走官方 IAM OAuth（PKCE + DPoP，`lib/providers/codearts-refresh.js`，仅用 Node 内置 crypto）：
 
-1. 本地起回调服务器 `http://127.0.0.1:8791/authentication`（端口占用就换随机的）
-2. 打开 `auth.huaweicloud.com`，带上回调地址和 ticket
-3. 你在浏览器登录并同意授权，华为云把请求转回本地
-4. 用回调里的 secret 去 `snap-manager/v1/login/ticket` 换临时 AK/SK/security_token
-5. 自动写进 `secrets.json`，面板上就变「已登录」
+1. 本地起随机高位端口的回调服务器 `http://127.0.0.1:<port>/oauth/callback`
+2. 打开 `https://codearts.huaweicloud.com/portal/authorize`，带 `client_id=codearts-agent`、PKCE 挑战和 ticket
+3. 你在浏览器登录并同意授权，华为云把授权码回调到本地
+4. `POST https://sts.cn-north-4.myhuaweicloud.com/v1/oauth2/tokens`：用授权码 + `code_verifier`
+   和 DPoP proof 换临时 AK/SK/security_token（约 2 小时）以及 `refresh_token`
+5. 用新凭据调签名接口 `/v5/caller-identity` 取真实账号名，写入 `secrets.json` 对应账号
+6. 临时凭据距到期不足 10 分钟或已经过期时，用 `refresh_token` + 原 `code_verifier` + 持久化的
+   DPoP 私钥静默换新；新临时密钥和轮换后的 `refresh_token` 一起原子写回原账号。
+   按账号跨进程文件锁串行，避免并发消费同一个一次性 `refresh_token`
 
-拿到的 `security_token` 是华为云 STS 临时凭据，过期后重新点一次「登录」即可。
-- **不是所有账户都能签**：`is_credit_package=false`（Token 计费账户）直接判为没有这个活动
+`refresh_token` 失效、密码变更或授权被撤销后需要重新点一次「登录」。
+登录回调成功后旧 ticket 流程（`lib/providers/codearts-login.js`）保留作兼容代码。
+
+- **不是所有账户都能签**：`is_credit_package=false`（Token 计费账户）直接判为没有这个活动。
+  注意 `/snap-manager/v1/statistics/plugin` 返回的是**顶层业务对象**，不是 `{ code, data }`；
+  而 `/v1/ops/*` 是 envelope。解包时两者都要认，否则会把正常积分账户误判成非积分账户。
 - 幂等靠 `claimable` + `status`（`CLAIMED`/`CONFIRMED`/`CONSUMED` 算已领），不会重复 POST
+- 多账号：同一账号重新授权更新原条目，新账号追加到 `accounts[]`，不会覆盖已有账号
 
 签名有三个坑（实现里都处理了，`test/providers.test.js` 有逐字节比对）：
 
