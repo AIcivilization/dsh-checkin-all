@@ -5,7 +5,7 @@
 [![license](https://img.shields.io/npm/l/dsh-checkin-all?style=flat-square&color=green)](./LICENSE)
 [![node](https://img.shields.io/node/v/dsh-checkin-all?style=flat-square&logo=node.js)](https://nodejs.org)
 [![dsh](https://img.shields.io/badge/dsh-%E2%89%A50.2.0-4B32C3?style=flat-square)](https://github.com/deepseek-ai/dsh)
-[![tests](https://img.shields.io/badge/tests-327%20passing-brightgreen?style=flat-square)](./test)
+[![tests](https://img.shields.io/badge/tests-336%20passing-brightgreen?style=flat-square)](./test)
 [![services](https://img.shields.io/badge/%E5%86%85%E7%BD%AE%E6%9C%8D%E5%8A%A1-15-2f6bff?style=flat-square)](#支持的服务)
 
 **签到 / 自动签到 / 每日签到 / 打卡 / 领积分 / 多账号 / DIY 自定义签到 / Epic 免费游戏 / 每周喜加一 / DeepSeek Harness 插件**
@@ -957,6 +957,7 @@ node --test "test/*.test.js"
 - [@appllove](https://github.com/appllove) 定位了 Windows 上 Qoder 桌面登录识别问题（[#4](https://github.com/AIcivilization/dsh-checkin-all/issues/4)），复现了换轮前误记「今天已签」的情况并提出修复方案（[#5](https://github.com/AIcivilization/dsh-checkin-all/issues/5)）。
 - [@TTcheng](https://github.com/TTcheng)：定位 MiniMax Code 12-17 起签到「合成成功响应」不入账的根因——网关按 User-Agent 判真客户端，并给出浏览器 UA 与账本复核方案（[#6](https://github.com/AIcivilization/dsh-checkin-all/issues/6)）。
 - [@xiedou9](https://github.com/xiedou9)：指出小浣熊每日积分需要 `setting_info` + `points/grant` 两步领取（只发心跳会拿不到当日积分），并核对官方客户端与接口依据（[#8](https://github.com/AIcivilization/dsh-checkin-all/issues/8)）。
+- [@z291173301](https://github.com/z291173301)：修复 CodeArts 统计接口顶层对象被误读导致积分账户被误判的问题，并实现 IAM OAuth（PKCE + DPoP）登录与 `refresh_token` 自动续期、多账号写入修正（[#9](https://github.com/AIcivilization/dsh-checkin-all/pull/9)）。
 
 欢迎提 Issue 和 PR。
 
