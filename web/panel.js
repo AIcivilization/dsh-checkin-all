@@ -180,8 +180,13 @@ function cardHTML(p, { dragging = false } = {}) {
     checkText = '未签'
   }
 
-  // Epic 是按周领游戏，「连续天数」没意义
-  const streakText = st.streak && p.id !== 'epic' ? `连续 ${st.streak} 天` : ''
+  // Epic 是按周领游戏，「连续天数」没意义；只连续 1 天不显示（人人都 1 天，纯占位）
+  // 连续天数做成「火焰 + 数字」小胶囊，放在今日签到那行右侧：名字行完整留给名字，
+  // 窄栏两列时「WorkBuddy 国际」这类长名也不会被挤到截断。
+  const showStreak = p.id !== 'epic' && st.streak >= 2
+  const streakHTML = showStreak
+    ? `<span class="istreak" title="连续签到 ${st.streak} 天" aria-label="连续签到 ${st.streak} 天"><svg class="flame" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 3 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-6 1-9z"/></svg>${st.streak}</span>`
+    : ''
   // 签到成功的那行字用绿色突出，失败用红色
   const checkTone = checkMark.includes('cmark ok') ? ' ok-t' : checkMark.includes('cmark bad') ? ' bad-t' : ''
   const loginTone = loginMark.includes('cmark bad') ? ' bad-t' : ''
@@ -191,12 +196,9 @@ function cardHTML(p, { dragging = false } = {}) {
       title="${esc(p.name)}｜${esc(loginText)}｜${esc(checkText)}${st.streak ? `｜连续 ${st.streak} 天` : ''}${on ? `｜每天 ${esc(p.config.time)}` : '｜自动签到已关闭'}">
     ${serviceIcon(p, 'sicon-xl')}
     <div class="imeta">
-      <div class="ihead">
-        <span class="iname">${esc(p.short)}</span>
-        <span class="istreak">${esc(streakText)}</span>
-      </div>
+      <span class="iname">${esc(p.short)}</span>
       <div class="srow${loginTone}">${loginMark}<span class="itxt">${esc(loginText)}</span></div>
-      <div class="srow${checkTone}">${checkMark}<span class="itxt">${esc(checkText)}</span></div>
+      <div class="srow${checkTone}">${checkMark}<span class="itxt">${esc(checkText)}</span>${streakHTML}</div>
     </div>
   </div>`
 }
