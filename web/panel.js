@@ -147,59 +147,65 @@ function cardHTML(p, { dragging = false } = {}) {
   const needsLogin = lastOutcome === 'needs_login'
   const loggedIn = Boolean(p.account && p.account.loggedIn)
 
-  // 凭据文件还在、但服务端已经拒了（needs_login）：卡片要显示「已过期」，不能还写「已登录」
+  // 凭据文件还在、但服务端已经拒了（needs_login）：不能还写「已登录」
   const expired = needsLogin || (p.account && p.account.label === '登录已过期')
-  const loginMark = loggedIn && !expired
-    ? '<span class="cmark ok" aria-hidden="true">✓</span>'
-    : '<span class="cmark bad" aria-hidden="true">✗</span>'
   const loginText = expired
     ? '已过期'
     : p.id === 'qoder' && !loggedIn ? '未配置'
     : p.noLogin ? (p.account && p.account.linked ? '已登录' : '手动标记') : loggedIn ? '已登录' : '未登录'
 
-  let checkMark
+  let checkKind
   let checkText
-  if (!loggedIn) {
-    checkMark = '<span class="cmark idle" aria-hidden="true">–</span>'
+  if (expired) {
+    checkKind = 'bad'
+    checkText = '需重登'
+  } else if (!loggedIn) {
+    checkKind = 'idle'
     checkText = '无法签'
   } else if (todayDone) {
-    checkMark = '<span class="cmark ok" aria-hidden="true">✓</span>'
+    checkKind = 'ok'
     checkText = p.id === 'epic' ? '本周已领' : last && last.points > 0 ? `已签 +${last.points}` : '已签'
   } else if (lastOutcome === 'to_claim') {
-    // 有东西等你自己去领（Epic 免费游戏）
-    checkMark = '<span class="cmark warn" aria-hidden="true">!</span>'
+    checkKind = 'warn'
     checkText = '待领取'
   } else if (benign) {
-    checkMark = '<span class="cmark idle" aria-hidden="true">–</span>'
+    checkKind = 'idle'
     checkText = lastOutcome === 'no_task' ? (p.id === 'epic' ? '本周没有' : '无任务') : '未到轮次'
   } else if (last && !last.ok) {
-    checkMark = '<span class="cmark bad" aria-hidden="true">✗</span>'
+    checkKind = 'bad'
     checkText = '上次失败'
   } else {
-    checkMark = '<span class="cmark warn" aria-hidden="true">○</span>'
+    checkKind = 'warn'
     checkText = '未签'
   }
 
-  // Epic 是按周领游戏，「连续天数」没意义；只连续 1 天不显示（人人都 1 天，纯占位）
-  // 连续天数做成「火焰 + 数字」小胶囊，放在今日签到那行右侧：名字行完整留给名字，
-  // 窄栏两列时「WorkBuddy 国际」这类长名也不会被挤到截断。
-  const showStreak = p.id !== 'epic' && st.streak >= 2
-  const streakHTML = showStreak
-    ? `<span class="istreak" title="连续签到 ${st.streak} 天" aria-label="连续签到 ${st.streak} 天"><svg class="flame" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 3 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-6 1-9z"/></svg>${st.streak}</span>`
-    : ''
-  // 签到成功的那行字用绿色突出，失败用红色
-  const checkTone = checkMark.includes('cmark ok') ? ' ok-t' : checkMark.includes('cmark bad') ? ' bad-t' : ''
-  const loginTone = loginMark.includes('cmark bad') ? ' bad-t' : ''
+  // VS Code 扩展列表式描述：一行说清当前状态，详细错误仍留在详情页
+  let description
+  if (expired) description = '登录已过期，请重新登录后再签到'
+  else if (!loggedIn) description = `${loginText}，登录后即可使用自动签到`
+  else if (todayDone) {
+    description = p.id === 'epic'
+      ? '已登录，本周免费游戏已领取'
+      : last && last.points > 0 ? `已登录，今日签到已获得 ${last.points} 积分` : '已登录，今日已完成签到'
+  } else if (lastOutcome === 'to_claim') description = p.id === 'epic' ? '已登录，本周有免费游戏待领取' : '已登录，有奖励待领取'
+  else if (lastOutcome === 'no_task') description = p.id === 'epic' ? '已登录，本周没有免费游戏' : '已登录，今天没有签到任务'
+  else if (lastOutcome === 'not_yet') description = '已登录，当前还未到签到轮次'
+  else if (last && !last.ok) description = '已登录，上次签到失败，请稍后重试'
+  else description = p.id === 'epic' ? '已登录，本周免费游戏尚未领取' : '已登录，今日还没有完成签到'
+
+  const streakText = p.id === 'epic' ? '每周免费游戏' : `连续签到 ${st.streak || 0} 天`
+  const scheduleText = on ? `每天 ${p.config.time} 自动签到` : '自动签到已关闭'
   return `<div class="icard${p.id === CURRENT ? ' on' : ''}${dragging ? ' dragging' : ''}"
       data-id="${esc(p.id)}" draggable="true" style="--brand:${esc(p.color)}"
       role="button" tabindex="0"
-      title="${esc(p.name)}｜${esc(loginText)}｜${esc(checkText)}${st.streak ? `｜连续 ${st.streak} 天` : ''}${on ? `｜每天 ${esc(p.config.time)}` : '｜自动签到已关闭'}">
+      title="${esc(p.name)}｜${esc(loginText)}｜${esc(checkText)}${st.streak ? `｜连续 ${st.streak} 天` : ''}｜${esc(scheduleText)}">
     ${serviceIcon(p, 'sicon-xl')}
     <div class="imeta">
       <span class="iname">${esc(p.short)}</span>
-      <div class="srow${loginTone}">${loginMark}<span class="itxt">${esc(loginText)}</span></div>
-      <div class="srow${checkTone}">${checkMark}<span class="itxt">${esc(checkText)}</span>${streakHTML}</div>
+      <span class="idesc${expired || (last && !last.ok) ? ' bad-t' : ''}">${esc(description)}</span>
+      <span class="imeta-sub">${esc(streakText)} · ${esc(scheduleText)}</span>
     </div>
+    <span class="istate ${checkKind}">${esc(checkText)}</span>
   </div>`
 }
 

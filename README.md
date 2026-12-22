@@ -5,7 +5,7 @@
 [![license](https://img.shields.io/npm/l/dsh-checkin-all?style=flat-square&color=green)](./LICENSE)
 [![node](https://img.shields.io/node/v/dsh-checkin-all?style=flat-square&logo=node.js)](https://nodejs.org)
 [![dsh](https://img.shields.io/badge/dsh-%E2%89%A50.2.0-4B32C3?style=flat-square)](https://github.com/deepseek-ai/dsh)
-[![tests](https://img.shields.io/badge/tests-336%20passing-brightgreen?style=flat-square)](./test)
+[![tests](https://img.shields.io/badge/tests-337%20passing-brightgreen?style=flat-square)](./test)
 [![services](https://img.shields.io/badge/%E5%86%85%E7%BD%AE%E6%9C%8D%E5%8A%A1-15-2f6bff?style=flat-square)](#支持的服务)
 
 **签到 / 自动签到 / 每日签到 / 打卡 / 领积分 / 多账号 / DIY 自定义签到 / Epic 免费游戏 / 每周喜加一 / DeepSeek Harness 插件**

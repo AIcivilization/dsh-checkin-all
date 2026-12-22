@@ -207,30 +207,30 @@ body.cards-only .head-title:hover { opacity: 1; }
 }
 .index-loading { font-size: 12px; padding: 10px 2px; }
 
-/* 索引卡片：左侧图标块贴满胶囊上下边，右侧三行 —— 名字 / 登录 / 签到（+ 连续天数胶囊） */
+/* VS Code 扩展列表式索引：整组一个细边框，行内三级文字 + 右侧状态 */
 .icard {
   appearance: none;
   font-family: inherit;
   text-align: left;
   cursor: pointer;
-  border: 1px solid var(--line);
-  border-radius: 12px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
   background: var(--panel);
-  padding: 0;
-  min-height: 68px;
-  overflow: hidden;
+  padding: 13px 14px;
+  min-height: 78px;
   color: var(--text);
   display: flex;
-  align-items: stretch;
-  gap: 0;
+  align-items: center;
+  gap: 14px;
   position: relative;
-  transition: border-color .15s, background .15s, box-shadow .15s;
+  transition: background .15s, box-shadow .15s;
 }
+.icard:last-child { border-bottom: 0; }
 .icard:hover { background: var(--panel-2); }
 .icard.on {
-  border-color: var(--brand, var(--accent));
-  box-shadow: 0 0 0 1px var(--brand, var(--accent)) inset;
-  background: color-mix(in srgb, var(--brand, var(--accent)) 8%, var(--panel));
+  background: var(--panel-2);
+  box-shadow: 2px 0 0 var(--brand, var(--accent)) inset;
 }
 
 /* 服务图标：官方 logo 放白底小圆角方块里（暗色模式下深色 logo 也看得清），没图标的用品牌色首字母 */
@@ -257,24 +257,19 @@ body.cards-only .head-title:hover { opacity: 1; }
 }
 .sicon.sicon-lg .sicon-badge { display: none; }
 .sicon.sicon-lg { width: 20px; height: 20px; border-radius: 5px; }
-/* 卡片里的图标块：整块贴满胶囊左侧（上下紧挨边框），品牌色浅底；logo 放白色圆角方块里居中 */
+/* 扩展列表图标：固定 48px、完整显示、充分留白；不裁切、不贴边 */
 .sicon.sicon-xl {
-  width: 62px; height: auto; flex: 0 0 62px; align-self: stretch;
-  border-radius: 0; overflow: hidden;
-  /* 始终用「品牌色 + 白」的浅底：深色模式下深色 logo 也看得清 */
+  width: 48px; height: 48px; flex: 0 0 48px; align-self: center;
+  border-radius: 10px; overflow: visible;
   background: #fff;
-  background: color-mix(in srgb, var(--brand, var(--accent)) 16%, #fff);
-  box-shadow: none;
-  border-right: 1px solid var(--line);
+  box-shadow: 0 0 0 1px rgba(127, 127, 127, .18);
 }
-/* 图标直接铺满整块：上、下、左紧挨胶囊边，不再套白色小方块 */
 .sicon.sicon-xl img {
   width: 100%; height: 100%; padding: 0;
-  border-radius: 0; background: transparent;
-  box-shadow: none;
-  object-fit: cover;
+  border-radius: inherit; background: transparent;
+  object-fit: contain;
 }
-.sicon.sicon-xl .sicon-badge { right: 2px; bottom: 2px; z-index: 1; font-size: 9px; padding: 1px 4px; }
+.sicon.sicon-xl .sicon-badge { right: -4px; bottom: -4px; z-index: 1; font-size: 8px; padding: 1px 3px; }
 .logo-fallback {
   width: 100%; height: 100%;
   display: inline-flex; align-items: center; justify-content: center;
@@ -282,62 +277,68 @@ body.cards-only .head-title:hover { opacity: 1; }
   font-size: 9px; font-weight: 700; line-height: 1;
 }
 .sicon.sicon-lg .logo-fallback { font-size: 11px; }
-.sicon.sicon-xl .logo-fallback { font-size: 26px; }
+.sicon.sicon-xl .logo-fallback { font-size: 21px; }
 
-/* 卡片右侧：名字 / 登录状态 / 今日签到（右侧可带连续天数胶囊）三行 */
+/* 名称 / 描述 / 元信息三级文字；右侧是扩展列表式状态标签 */
 .imeta {
   min-width: 0;
   flex: 1;
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 2px;
-  padding: 8px;
+  gap: 3px;
 }
 .iname {
-  font-size: 12.5px;
-  font-weight: 650;
-  letter-spacing: -.01em;
-  color: var(--brand, var(--accent));
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  min-width: 0;
-}
-/* 连续天数：火焰 + 数字小胶囊（暖色浅底），贴在今日签到行最右，不跟名字抢位置 */
-.istreak {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  margin-left: auto;
-  flex: none;
-  padding: 1px 5px 1px 4px;
-  border-radius: 999px;
-  background: var(--warn-bg);
-  color: var(--warn);
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 600;
-  line-height: 1.35;
-  font-variant-numeric: tabular-nums;
+  letter-spacing: -.01em;
+  color: var(--text);
   white-space: nowrap;
-}
-.istreak .flame { width: 9px; height: 9px; flex: none; display: block; fill: currentColor; }
-.srow {
-  display: flex;
-  align-items: center;
-  gap: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
   min-width: 0;
-  font-size: 10.5px;
-  color: var(--t2);
-  line-height: 14px;
 }
-.srow .itxt {
+.idesc {
+  font-size: 11.5px;
+  line-height: 16px;
+  color: var(--t2);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.srow.ok-t { color: var(--ok); font-weight: 600; }
-.srow.bad-t { color: var(--bad); }
+.idesc.bad-t { color: var(--bad); }
+.imeta-sub {
+  font-size: 10.5px;
+  line-height: 14px;
+  color: var(--t3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.istate {
+  flex: none;
+  max-width: 78px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--t2);
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+}
+.istate.ok { color: var(--ok); background: var(--ok-bg); border-color: transparent; }
+.istate.warn { color: var(--warn); background: var(--warn-bg); border-color: transparent; }
+.istate.bad { color: var(--bad); background: var(--bad-bg); border-color: transparent; }
+@media (max-width: 520px) {
+  .icard { min-height: 68px; padding: 11px 10px; gap: 11px; }
+  .sicon.sicon-xl { width: 42px; height: 42px; flex-basis: 42px; }
+  .imeta-sub { display: none; }
+  .istate { padding: 2px 7px; max-width: 66px; }
+}
 
 /* 状态符号：✓ 正常（绿）/ ○ 待办（橙）/ ✗ 异常（红）/ – 不适用（灰）
    用字形 + 颜色双重区分，不靠纯色圆点：色盲也能分辨，含义也更直接。 */
@@ -393,7 +394,15 @@ body.cards-only .head-title:hover { opacity: 1; }
 .actions.end { justify-content: flex-end; margin-top: 12px; }
 
 /* ── 分组与折叠 ── */
-.igroup { display: grid; grid-template-columns: repeat(auto-fill, minmax(172px, 1fr)); gap: 8px; }
+.igroup {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--panel);
+}
 .igroup.hidden { display: none; }
 .igroup-toggle {
   appearance: none; font-family: inherit; cursor: pointer;
