@@ -956,7 +956,7 @@ node --test "test/*.test.js"
 - [@ink1453](https://github.com/ink1453)：修复 MiniMax Code 签到 HTTP 400/401——补上网关签名头、处理 307 丢 token、厘清区域账号结论（[#3](https://github.com/AIcivilization/dsh-checkin-all/pull/3)）
 - [@appllove](https://github.com/appllove) 定位了 Windows 上 Qoder 桌面登录识别问题（[#4](https://github.com/AIcivilization/dsh-checkin-all/issues/4)），复现了换轮前误记「今天已签」的情况并提出修复方案（[#5](https://github.com/AIcivilization/dsh-checkin-all/issues/5)）。
 - [@TTcheng](https://github.com/TTcheng)：定位 MiniMax Code 12-17 起签到「合成成功响应」不入账的根因——网关按 User-Agent 判真客户端，并给出浏览器 UA 与账本复核方案（[#6](https://github.com/AIcivilization/dsh-checkin-all/issues/6)）。
-- [@xiedou9](https://github.com/xiedou9)：指出小浣熊每日积分需要 `setting_info` + `points/grant` 两步领取（只发心跳会拿不到当日积分），并核对官方客户端与接口依据（[#8](https://github.com/AIcivilization/dsh-checkin-all/issues/8)）。
+- [@xiedou9](https://github.com/xiedou9) 核对了小浣熊桌面端的领取流程，并用余额、流水和网页领取结果定位了误报已领的问题（[#8](https://github.com/AIcivilization/dsh-checkin-all/issues/8)、[#10](https://github.com/AIcivilization/dsh-checkin-all/issues/10)）。
 - [@z291173301](https://github.com/z291173301)：修复 CodeArts 统计接口顶层对象被误读导致积分账户被误判的问题，并实现 IAM OAuth（PKCE + DPoP）登录与 `refresh_token` 自动续期、多账号写入修正（[#9](https://github.com/AIcivilization/dsh-checkin-all/pull/9)）。
 
 欢迎提 Issue 和 PR。
