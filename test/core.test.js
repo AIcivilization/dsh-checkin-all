@@ -818,7 +818,7 @@ test('详情折叠：head 里的按钮不会误触发折叠', async () => {
   assert.match(src, /e\.target\.closest\('button'\)/, '点刷新等按钮时不该折叠卡片')
 })
 
-test('顶部服务索引：VS Code 扩展列表式纵向排列', async () => {
+test('顶部服务索引：保留胶囊网格，内部采用 VS Code 扩展项结构', async () => {
   const css = await readFile(new URL('../web/panel.css', import.meta.url), 'utf8')
   const idx = css.match(/\.index \{[^}]+\}/)
   assert.ok(idx, '找不到 .index 规则')
@@ -827,9 +827,11 @@ test('顶部服务索引：VS Code 扩展列表式纵向排列', async () => {
 
   const group = css.match(/\.igroup \{[^}]+\}/)
   assert.ok(group, '找不到 .igroup 规则')
-  assert.match(group[0], /display:\s*flex/, '.igroup 是纵向列表容器')
-  assert.match(group[0], /flex-direction:\s*column/, '服务每行一个，不再排卡片网格')
-  assert.match(group[0], /border-radius:\s*12px/, '整组共用一个圆角外框')
+  assert.match(group[0], /display:\s*grid/, '.igroup 保留胶囊网格')
+  assert.match(group[0], /minmax\(172px/, '一排多个，宽度不足时自动换行')
+  const card = css.match(/\.icard \{[^}]+\}/)
+  assert.ok(card, '找不到 .icard 规则')
+  assert.match(card[0], /border-radius:\s*12px/, '每个服务仍是独立圆角胶囊')
 })
 
 test('扩展列表行：三级文字、右侧状态与完整比例图标', async () => {

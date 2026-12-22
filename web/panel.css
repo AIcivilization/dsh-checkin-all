@@ -207,30 +207,29 @@ body.cards-only .head-title:hover { opacity: 1; }
 }
 .index-loading { font-size: 12px; padding: 10px 2px; }
 
-/* VS Code 扩展列表式索引：整组一个细边框，行内三级文字 + 右侧状态 */
+/* 胶囊网格保留；胶囊内部采用 VS Code 扩展项的三级文字与小图标 */
 .icard {
   appearance: none;
   font-family: inherit;
   text-align: left;
   cursor: pointer;
-  border: 0;
-  border-bottom: 1px solid var(--line);
-  border-radius: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
   background: var(--panel);
-  padding: 13px 14px;
-  min-height: 78px;
+  padding: 10px;
+  min-height: 82px;
   color: var(--text);
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 10px;
   position: relative;
-  transition: background .15s, box-shadow .15s;
+  transition: border-color .15s, background .15s, box-shadow .15s;
 }
-.icard:last-child { border-bottom: 0; }
 .icard:hover { background: var(--panel-2); }
 .icard.on {
-  background: var(--panel-2);
-  box-shadow: 2px 0 0 var(--brand, var(--accent)) inset;
+  border-color: var(--brand, var(--accent));
+  box-shadow: 0 0 0 1px var(--brand, var(--accent)) inset;
+  background: color-mix(in srgb, var(--brand, var(--accent)) 6%, var(--panel));
 }
 
 /* 服务图标：官方 logo 放白底小圆角方块里（暗色模式下深色 logo 也看得清），没图标的用品牌色首字母 */
@@ -257,10 +256,10 @@ body.cards-only .head-title:hover { opacity: 1; }
 }
 .sicon.sicon-lg .sicon-badge { display: none; }
 .sicon.sicon-lg { width: 20px; height: 20px; border-radius: 5px; }
-/* 扩展列表图标：固定 48px、完整显示、充分留白；不裁切、不贴边 */
+/* VS Code 式中等图标：完整显示、留白充分，不裁切、不贴边 */
 .sicon.sicon-xl {
-  width: 48px; height: 48px; flex: 0 0 48px; align-self: center;
-  border-radius: 10px; overflow: visible;
+  width: 42px; height: 42px; flex: 0 0 42px; align-self: center;
+  border-radius: 9px; overflow: visible;
   background: #fff;
   box-shadow: 0 0 0 1px rgba(127, 127, 127, .18);
 }
@@ -307,8 +306,16 @@ body.cards-only .head-title:hover { opacity: 1; }
   text-overflow: ellipsis;
 }
 .idesc.bad-t { color: var(--bad); }
+.imeta-foot {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
 .imeta-sub {
-  font-size: 10.5px;
+  flex: 1;
+  min-width: 0;
+  font-size: 10px;
   line-height: 14px;
   color: var(--t3);
   white-space: nowrap;
@@ -317,12 +324,12 @@ body.cards-only .head-title:hover { opacity: 1; }
 }
 .istate {
   flex: none;
-  max-width: 78px;
-  padding: 3px 9px;
+  max-width: 62px;
+  padding: 1px 6px;
   border-radius: 999px;
-  font-size: 10.5px;
+  font-size: 9.5px;
   font-weight: 600;
-  line-height: 14px;
+  line-height: 13px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -334,10 +341,11 @@ body.cards-only .head-title:hover { opacity: 1; }
 .istate.warn { color: var(--warn); background: var(--warn-bg); border-color: transparent; }
 .istate.bad { color: var(--bad); background: var(--bad-bg); border-color: transparent; }
 @media (max-width: 520px) {
-  .icard { min-height: 68px; padding: 11px 10px; gap: 11px; }
-  .sicon.sicon-xl { width: 42px; height: 42px; flex-basis: 42px; }
-  .imeta-sub { display: none; }
-  .istate { padding: 2px 7px; max-width: 66px; }
+  .icard { min-height: 80px; padding: 9px; gap: 9px; }
+  .sicon.sicon-xl { width: 38px; height: 38px; flex-basis: 38px; }
+  .iname { font-size: 12.5px; }
+  .idesc { font-size: 11px; }
+  .istate { padding: 1px 5px; max-width: 56px; }
 }
 
 /* 状态符号：✓ 正常（绿）/ ○ 待办（橙）/ ✗ 异常（红）/ – 不适用（灰）
@@ -394,15 +402,7 @@ body.cards-only .head-title:hover { opacity: 1; }
 .actions.end { justify-content: flex-end; margin-top: 12px; }
 
 /* ── 分组与折叠 ── */
-.igroup {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  overflow: hidden;
-  background: var(--panel);
-}
+.igroup { display: grid; grid-template-columns: repeat(auto-fill, minmax(172px, 1fr)); gap: 8px; }
 .igroup.hidden { display: none; }
 .igroup-toggle {
   appearance: none; font-family: inherit; cursor: pointer;

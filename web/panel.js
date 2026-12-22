@@ -193,7 +193,7 @@ function cardHTML(p, { dragging = false } = {}) {
   else if (last && !last.ok) description = '已登录，上次签到失败，请稍后重试'
   else description = p.id === 'epic' ? '已登录，本周免费游戏尚未领取' : '已登录，今日还没有完成签到'
 
-  const streakText = p.id === 'epic' ? '每周免费游戏' : `连续签到 ${st.streak || 0} 天`
+  const streakText = p.id === 'epic' ? '每周免费游戏' : `连续 ${st.streak || 0} 天`
   const scheduleText = on ? `每天 ${p.config.time} 自动签到` : '自动签到已关闭'
   return `<div class="icard${p.id === CURRENT ? ' on' : ''}${dragging ? ' dragging' : ''}"
       data-id="${esc(p.id)}" draggable="true" style="--brand:${esc(p.color)}"
@@ -203,9 +203,8 @@ function cardHTML(p, { dragging = false } = {}) {
     <div class="imeta">
       <span class="iname">${esc(p.short)}</span>
       <span class="idesc${expired || (last && !last.ok) ? ' bad-t' : ''}">${esc(description)}</span>
-      <span class="imeta-sub">${esc(streakText)} · ${esc(scheduleText)}</span>
+      <div class="imeta-foot"><span class="imeta-sub">${esc(streakText)}</span><span class="istate ${checkKind}">${esc(checkText)}</span></div>
     </div>
-    <span class="istate ${checkKind}">${esc(checkText)}</span>
   </div>`
 }
 
