@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>签到面板 · 四种成熟设计样品</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #f4f5f7;
+    --surface: #ffffff;
+    --surface-2: #f7f8fa;
+    --hover: #eef0f3;
+    --text: #1f2329;
+    --text-2: #646a73;
+    --text-3: #8f959e;
+    --line: #e3e6ea;
+    --green: #16845b;
+    --green-bg: #eaf7f0;
+    --orange: #b95c00;
+    --orange-bg: #fff3e5;
+    --accent: #2f6bff;
+  }
+  [data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #151619;
+    --surface: #202226;
+    --surface-2: #26282d;
+    --hover: #303238;
+    --text: #eceef1;
+    --text-2: #b0b5bd;
+    --text-3: #858b95;
+    --line: #393c43;
+    --green: #65c89a;
+    --green-bg: #213b31;
+    --orange: #e9ae67;
+    --orange-bg: #413426;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  button { font: inherit; }
+  .page { max-width: 1120px; margin: 0 auto; padding: 34px 28px 60px; }
+  .top { display: flex; align-items: center; gap: 16px; margin-bottom: 8px; }
+  h1 { font-size: 23px; font-weight: 600; margin: 0; letter-spacing: -.3px; }
+  .top p { margin: 4px 0 0; color: var(--text-2); font-size: 13px; }
+  .switch { margin-left: auto; display: flex; gap: 6px; padding: 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  .switch button { border: 0; border-radius: 7px; padding: 5px 12px; color: var(--text-2); background: transparent; cursor: pointer; font-size: 12px; }
+  .switch button.on { background: var(--hover); color: var(--text); }
+  .intro { color: var(--text-2); font-size: 13px; margin: 12px 0 30px; }
+  .sample { margin: 0 0 36px; }
+  .sample-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 5px; }
+  .num { color: var(--text-3); font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; }
+  h2 { font-size: 16px; font-weight: 600; margin: 0; }
+  .tag { color: var(--text-3); font-size: 12px; }
+  .desc { color: var(--text-2); font-size: 13px; margin: 0 0 14px; }
+  .stage { border: 1px solid var(--line); border-radius: 16px; background: var(--surface-2); padding: 22px; }
+  .name { font-weight: 600; }
+  .muted { color: var(--text-2); }
+  .faint { color: var(--text-3); }
+  .ok { color: var(--green); }
+  .warn { color: var(--orange); }
+  .icon { display: block; object-fit: contain; flex: none; }
+  .icon-box { display: flex; align-items: center; justify-content: center; background: #fff; overflow: hidden; flex: none; }
+  .flame { width: 11px; height: 11px; fill: currentColor; vertical-align: -1px; }
+  .check { width: 15px; height: 15px; flex: none; }
+
+  /* HarmonyOS 服务卡片 */
+  .hw-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  .hw-card { min-height: 168px; padding: 16px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); display: flex; flex-direction: column; }
+  .hw-top { display: flex; align-items: center; gap: 9px; }
+  .hw-top .icon-box { width: 28px; height: 28px; border-radius: 8px; }
+  .hw-top .icon { width: 26px; height: 26px; }
+  .hw-top .name { font-size: 13px; flex: 1; }
+  .hw-points { margin-top: 20px; font-size: 30px; line-height: 1.1; font-weight: 600; letter-spacing: -.5px; }
+  .hw-points small { font-size: 12px; font-weight: 400; color: var(--text-2); margin-left: 4px; }
+  .hw-state { margin-top: auto; padding-top: 16px; font-size: 12px; font-weight: 500; }
+  .hw-meta { margin-top: 2px; color: var(--text-3); font-size: 11px; }
+
+  /* Raycast */
+  .ray { max-width: 850px; margin: 0 auto; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); padding: 7px; }
+  .ray-search { display: flex; align-items: center; gap: 9px; padding: 8px 10px 12px; border-bottom: 1px solid var(--line); color: var(--text-3); font-size: 12px; margin-bottom: 5px; }
+  .ray-dot { width: 12px; height: 12px; border: 1.5px solid var(--text-3); border-radius: 50%; position: relative; }
+  .ray-dot::after { content: ""; position: absolute; width: 5px; height: 1.5px; background: var(--text-3); right: -4px; bottom: -2px; transform: rotate(45deg); }
+  .ray-row { display: flex; align-items: center; gap: 11px; min-height: 44px; padding: 7px 10px; border-radius: 8px; }
+  .ray-row.selected { background: var(--hover); }
+  .ray-row .icon-box { width: 24px; height: 24px; border-radius: 6px; }
+  .ray-row .icon { width: 24px; height: 24px; }
+  .ray-row .name { font-size: 13px; min-width: 105px; }
+  .ray-sub { flex: 1; min-width: 0; color: var(--text-2); font-size: 12px; }
+  .ray-acc { display: flex; align-items: center; gap: 18px; font-size: 12px; }
+  .ray-streak { color: var(--text-3); min-width: 44px; }
+
+  /* VS Code */
+  .vscode { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--surface); }
+  .vs-row { display: flex; align-items: center; gap: 15px; padding: 16px 18px; border-bottom: 1px solid var(--line); }
+  .vs-row:last-child { border-bottom: 0; }
+  .vs-row > .icon-box { width: 48px; height: 48px; border-radius: 10px; }
+  .vs-row > .icon-box .icon { width: 46px; height: 46px; }
+  .vs-main { flex: 1; min-width: 0; }
+  .vs-name { font-size: 14px; font-weight: 600; }
+  .vs-desc { color: var(--text-2); font-size: 12px; margin-top: 3px; }
+  .vs-meta { color: var(--text-3); font-size: 11px; margin-top: 6px; }
+  .vs-pill { flex: none; font-size: 11px; border-radius: 999px; padding: 4px 11px; border: 1px solid var(--line); }
+  .vs-pill.ok { background: var(--green-bg); border-color: transparent; }
+  .vs-pill.warn { background: var(--orange-bg); border-color: transparent; }
+
+  /* Material 3 */
+  .material { max-width: 850px; margin: 0 auto; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  .m3-row { min-height: 72px; display: flex; align-items: center; gap: 16px; padding: 12px 18px; border-bottom: 1px solid var(--line); }
+  .m3-row:last-child { border-bottom: 0; }
+  .m3-avatar { width: 44px; height: 44px; border-radius: 50%; background: var(--hover); display: flex; align-items: center; justify-content: center; flex: none; }
+  .m3-avatar .icon-box { width: 28px; height: 28px; border-radius: 8px; }
+  .m3-avatar .icon { width: 28px; height: 28px; }
+  .m3-main { flex: 1; min-width: 0; }
+  .m3-name { font-size: 14px; font-weight: 500; }
+  .m3-support { color: var(--text-2); font-size: 12px; margin-top: 2px; }
+  .m3-trailing { text-align: right; min-width: 58px; }
+  .m3-value { font-size: 13px; font-weight: 600; }
+  .m3-label { font-size: 11px; color: var(--text-3); margin-top: 2px; }
+
+  .footnote { color: var(--text-3); font-size: 12px; text-align: center; margin-top: 42px; }
+  body.compact .page { max-width: 520px; padding-left: 18px; padding-right: 18px; }
+  body.compact .stage { padding: 14px; }
+  body.compact .hw-grid { grid-template-columns: 1fr; }
+  body.compact .ray-sub { display: none; }
+  body.compact .ray-row .name { flex: 1; }
+  body.compact .vs-row { padding: 13px; gap: 11px; }
+  body.compact .vs-meta { display: none; }
+  body.compact .vs-pill { padding: 3px 7px; }
+  @media (max-width: 700px) {
+    .page { padding: 24px 16px 45px; }
+    .top { align-items: flex-start; flex-wrap: wrap; }
+    .switch { margin-left: 0; }
+    .hw-grid { grid-template-columns: 1fr; }
+    .stage { padding: 14px; }
+    .ray-sub { display: none; }
+    .ray-row .name { flex: 1; }
+    .vs-meta { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="top">
+    <div>
+      <h1>签到面板 · 四种成熟设计样品</h1>
+      <p>同一组数据、同一批真实图标，只比较信息结构与视觉层级。</p>
+    </div>
+    <div class="switch" aria-label="预览设置">
+      <button id="theme-btn" type="button">切换深色</button>
+      <button id="width-btn" type="button">切换窄栏</button>
+    </div>
+  </div>
+  <p class="intro">MiniMax：已签 +30、连续 12 天　·　WorkBuddy：已签 +20、连续 8 天　·　Qoder：今日待签、连续 3 天</p>
+
+  <section class="sample">
+    <div class="sample-head"><span class="num">01</span><h2>HarmonyOS 服务卡片</h2><span class="tag">大圆角 · 强制留白 · 核心数据突出</span></div>
+    <p class="desc">顶部小图标与名称，中间展示最重要的签到结果，底部只保留一行元信息。</p>
+    <div class="stage">
+      <div class="hw-grid">
+        <div class="hw-card">
+          <div class="hw-top"><span class="icon-box"><img class="icon" src="web/icons/minimax.png" alt="MiniMax"></span><span class="name">MiniMax</span><svg class="check ok" viewBox="0 0 24 24"><path d="M4 12l5 5 11-11" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+          <div class="hw-points">+30<small>积分</small></div>
+          <div class="hw-state ok">今日已签</div><div class="hw-meta">已登录 · 连续 12 天</div>
+        </div>
+        <div class="hw-card">
+          <div class="hw-top"><span class="icon-box"><img class="icon" src="web/icons/buddy.png" alt="WorkBuddy"></span><span class="name">WorkBuddy</span><svg class="check ok" viewBox="0 0 24 24"><path d="M4 12l5 5 11-11" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+          <div class="hw-points">+20<small>积分</small></div>
+          <div class="hw-state ok">今日已签</div><div class="hw-meta">已登录 · 连续 8 天</div>
+        </div>
+        <div class="hw-card">
+          <div class="hw-top"><span class="icon-box"><img class="icon" src="web/icons/qoder.png" alt="Qoder"></span><span class="name">Qoder</span><span class="warn" style="font-size:11px">待签</span></div>
+          <div class="hw-points">—</div>
+          <div class="hw-state warn">今日待签</div><div class="hw-meta">已登录 · 连续 3 天</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sample">
+    <div class="sample-head"><span class="num">02</span><h2>Raycast 列表</h2><span class="tag">无卡片 · 小图标 · 右侧 accessory</span></div>
+    <p class="desc">一行一个服务，选中行只有淡色底；连续天数和积分都放在最右侧。</p>
+    <div class="stage">
+      <div class="ray">
+        <div class="ray-search"><span class="ray-dot"></span><span>搜索服务…</span></div>
+        <div class="ray-row selected"><span class="icon-box"><img class="icon" src="web/icons/minimax.png" alt="MiniMax"></span><span class="name">MiniMax</span><span class="ray-sub">已登录 · 今日已签</span><span class="ray-acc"><span class="ray-streak"><svg class="flame" viewBox="0 0 24 24"><path d="M12 2c1 3 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-6 1-9z"/></svg> 12 天</span><span class="ok">+30</span></span></div>
+        <div class="ray-row"><span class="icon-box"><img class="icon" src="web/icons/buddy.png" alt="WorkBuddy"></span><span class="name">WorkBuddy</span><span class="ray-sub">已登录 · 今日已签</span><span class="ray-acc"><span class="ray-streak"><svg class="flame" viewBox="0 0 24 24"><path d="M12 2c1 3 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-6 1-9z"/></svg> 8 天</span><span class="ok">+20</span></span></div>
+        <div class="ray-row"><span class="icon-box"><img class="icon" src="web/icons/qoder.png" alt="Qoder"></span><span class="name">Qoder</span><span class="ray-sub">已登录 · 今日待签</span><span class="ray-acc"><span class="ray-streak"><svg class="flame" viewBox="0 0 24 24"><path d="M12 2c1 3 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-6 1-9z"/></svg> 3 天</span><span class="warn">待签</span></span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sample">
+    <div class="sample-head"><span class="num">03</span><h2>VS Code 扩展列表</h2><span class="tag">中图标 · 描述行 · 底部小字</span></div>
+    <p class="desc">图标保持 48px 和充分留白；名称、描述、元信息三级文字，最右侧放状态。</p>
+    <div class="stage">
+      <div class="vscode">
+        <div class="vs-row"><span class="icon-box"><img class="icon" src="web/icons/minimax.png" alt="MiniMax"></span><div class="vs-main"><div class="vs-name">MiniMax</div><div class="vs-desc">已登录，今日签到已获得 30 积分</div><div class="vs-meta">MiniMax Code · 连续签到 12 天</div></div><span class="vs-pill ok">已签 +30</span></div>
+        <div class="vs-row"><span class="icon-box"><img class="icon" src="web/icons/buddy.png" alt="WorkBuddy"></span><div class="vs-main"><div class="vs-name">WorkBuddy</div><div class="vs-desc">已登录，今日签到已获得 20 积分</div><div class="vs-meta">WorkBuddy · 连续签到 8 天</div></div><span class="vs-pill ok">已签 +20</span></div>
+        <div class="vs-row"><span class="icon-box"><img class="icon" src="web/icons/qoder.png" alt="Qoder"></span><div class="vs-main"><div class="vs-name">Qoder</div><div class="vs-desc">已登录，今日还没有完成签到</div><div class="vs-meta">Qoder · 连续签到 3 天</div></div><span class="vs-pill warn">立即签到</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sample">
+    <div class="sample-head"><span class="num">04</span><h2>Material 3 List</h2><span class="tag">圆形图标位 · 标准双行 · trailing 状态</span></div>
+    <p class="desc">严格按 leading / title / supporting text / trailing 四段排列，行高固定。</p>
+    <div class="stage">
+      <div class="material">
+        <div class="m3-row"><div class="m3-avatar"><span class="icon-box"><img class="icon" src="web/icons/minimax.png" alt="MiniMax"></span></div><div class="m3-main"><div class="m3-name">MiniMax</div><div class="m3-support">已登录 · 连续 12 天</div></div><div class="m3-trailing"><div class="m3-value ok">+30</div><div class="m3-label">今日已签</div></div></div>
+        <div class="m3-row"><div class="m3-avatar"><span class="icon-box"><img class="icon" src="web/icons/buddy.png" alt="WorkBuddy"></span></div><div class="m3-main"><div class="m3-name">WorkBuddy</div><div class="m3-support">已登录 · 连续 8 天</div></div><div class="m3-trailing"><div class="m3-value ok">+20</div><div class="m3-label">今日已签</div></div></div>
+        <div class="m3-row"><div class="m3-avatar"><span class="icon-box"><img class="icon" src="web/icons/qoder.png" alt="Qoder"></span></div><div class="m3-main"><div class="m3-name">Qoder</div><div class="m3-support">已登录 · 连续 3 天</div></div><div class="m3-trailing"><div class="m3-value warn">待签</div><div class="m3-label">今日未签</div></div></div>
+      </div>
+    </div>
+  </section>
+
+  <p class="footnote">设计预览稿 · 使用项目 web/icons 中的真实图标 · 未修改现有面板</p>
+</div>
+<script>
+  const themeBtn = document.getElementById('theme-btn');
+  const widthBtn = document.getElementById('width-btn');
+  themeBtn.addEventListener('click', () => {
+    const dark = document.documentElement.dataset.theme === 'dark';
+    document.documentElement.dataset.theme = dark ? '' : 'dark';
+    themeBtn.textContent = dark ? '切换深色' : '切换浅色';
+    themeBtn.classList.toggle('on', !dark);
+  });
+  widthBtn.addEventListener('click', () => {
+    const compact = document.body.classList.toggle('compact');
+    widthBtn.textContent = compact ? '切换宽屏' : '切换窄栏';
+    widthBtn.classList.toggle('on', compact);
+  });
+</script>
+</body>
+</html>

@@ -160,6 +160,7 @@ dsh-checkin-all checkin --dry   # 只看不签
 | `AUTH_READONLY_EXPIRED` | 只读模式下 token 过期了，从本机重新同步 |
 | `读不了 SQLite` | node 版本低于 22.5（灵犀用 `node:sqlite`） |
 | 三张卡都在但都是「未登录」 | `env.sh` 没生效，检查 systemd 的 `EnvironmentFile` |
+| 小浣熊 `HTTP 403` | VPS 出口 IP 被小浣熊站点 WAF 拦截（首页也 403）；给小浣熊配置可用 HTTP/HTTPS 代理：`export DSH_CHECKIN_ALL_XHX_PROXY=http://user:pass@host:port`，重启 DSH 后用 `dsh-checkin-all checkin xiaohuanxiong --dry` 验证 |
 
 ---
 

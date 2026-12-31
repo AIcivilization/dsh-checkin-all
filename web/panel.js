@@ -59,10 +59,18 @@ function savePrefs(next) {
 }
 let PREFS = loadPrefs()
 
+function xhxPending(p) {
+  if (p?.id !== 'xiaohuanxiong') return false
+  const st = p.state || {}
+  const pending = a => a?.outcome === 'not_yet' && a.day === st.recent?.[0]?.day
+  return pending(st.lastAttempt) || Object.values(st.accounts || {}).some(pending)
+}
+
 /** 「不用关注」的服务：自动折起来，省地方 */
 function isIdle(p) {
   const st = p.state || {}
   if (!p.account || !p.account.loggedIn) return true          // 未登录
+  if (xhxPending(p)) return false                           // 可能还需网页领取
   if (!p.config || !p.config.enabled) return true             // 自动签到关着
   const last = st.lastAttempt
   const outcome = (last && last.outcome) || ''
@@ -141,6 +149,7 @@ function cardHTML(p, { dragging = false } = {}) {
   const st = p.state || {}
   const last = st.lastAttempt
   const todayDone = st.claimedToday
+  const pendingPoints = xhxPending(p)
   const on = p.config && p.config.enabled
   const lastOutcome = (last && last.outcome) || ''
   const benign = lastOutcome === 'no_task' || lastOutcome === 'not_yet'
@@ -162,6 +171,9 @@ function cardHTML(p, { dragging = false } = {}) {
   } else if (!loggedIn) {
     checkKind = 'idle'
     checkText = '无法签'
+  } else if (pendingPoints) {
+    checkKind = 'warn'
+    checkText = '待确认'
   } else if (todayDone) {
     checkKind = 'ok'
     checkText = p.id === 'epic' ? '本周已领' : last && last.points > 0 ? `已签 +${last.points}` : '已签'
@@ -183,6 +195,7 @@ function cardHTML(p, { dragging = false } = {}) {
   let description
   if (expired) description = '登录已过期，请重新登录后再签到'
   else if (!loggedIn) description = `${loginText}，登录后即可使用自动签到`
+  else if (pendingPoints) description = '到官网确认积分'
   else if (todayDone) {
     description = p.id === 'epic'
       ? '已登录，本周免费游戏已领取'
@@ -458,7 +471,12 @@ function renderDetail() {
         }</span></div>
       ${isEpic ? '' : `<div class="row"><span class="label">连续签到</span>
         <span class="value">${st.streak ? `${st.streak} 天` : '—'}</span></div>`}
-      ${isEpic ? '' : `<div class="row"><span class="label">累计${esc(p.unit)}</span>
+      ${p.id === 'xiaohuanxiong' ? `<div class="row"><span class="label">可用积分</span>
+        <span class="value" id="xhx-balance">—</span></div>
+      <div id="xhx-claim" class="row${xhxPending(p) ? '' : ' hidden'}">
+        <span class="label"><button id="xhx-claim-btn" class="btn tiny primary" type="button">网页领取</button>
+          <a class="link" href="https://xiaohuanxiong.com/work/home" target="_blank" rel="noreferrer">官网 ↗</a></span>
+        <span class="value">打开已登录窗口，点「领取积分」并完成安全验证</span></div>` : isEpic ? '' : `<div class="row"><span class="label">累计${esc(p.unit)}</span>
         <span class="value">${(() => {
           const cached = PANELS.get(p.id)
           const accountTotal = cached && (cached.accountCredits ?? cached.totalClaimedCredits ?? cached.totalPoints)
@@ -466,7 +484,7 @@ function renderDetail() {
           return shown ? `${shown}` : '—'
         })()}</span></div>`}
       ${lastText ? `<div class="row"><span class="label">最近一次</span>
-        <span class="value ${last.ok ? 'ok' : 'bad'}">${esc(lastText)}</span></div>` : ''}
+        <span class="value ${xhxPending(p) ? 'warn' : last.ok ? 'ok' : 'bad'}">${esc(lastText)}</span></div>` : ''}
       ${accountRows(st.accounts)}
     </section>
 
@@ -624,6 +642,13 @@ function renderDetail() {
           <span>睡过头也补签</span>
         </label>
       </div>
+      ${p.id === 'xiaohuanxiong' ? `<div class="field">
+        <label class="switch">
+          <input type="checkbox" id="p-xhx-auto-web-claim" ${p.config && p.config.autoWebClaim ? 'checked' : ''}>
+          <span>自动领取失败时打开网页窗口</span>
+        </label>
+        <span class="hint">窗口会自动打开；官网安全验证仍需在窗口内完成。</span>
+      </div>` : ''}
       <div class="actions">
         <button class="btn primary" id="btn-save">保存设置</button>
         <span id="save-msg" class="hint"></span>
@@ -650,6 +675,8 @@ function renderDetail() {
   if (epicShow) epicShow.onchange = () => { if (!epicShow.checked) void setEpicShown(false) }
   const loginBtn = $('#btn-login')
   if (loginBtn) loginBtn.onclick = () => startLogin(p.id)
+  const xhxClaimBtn = $('#xhx-claim-btn')
+  if (xhxClaimBtn) xhxClaimBtn.onclick = () => startClaim('xiaohuanxiong')
 
   // Qoder 令牌配置
   const qoderBtn = $('#btn-qoder')
@@ -925,7 +952,7 @@ async function removeQoderPat(id) {
 function accountRows(accounts) {
   const list = accounts && typeof accounts === 'object' ? Object.values(accounts) : []
   if (list.length < 2) return ''
-  const tone = (a) => (a.ok ? 'ok' : ['no_task', 'not_yet'].includes(a.outcome) ? 'warn' : 'bad')
+  const tone = (a) => (['no_task', 'not_yet'].includes(a.outcome) ? 'warn' : a.ok ? 'ok' : 'bad')
   return list.map((a) => `<div class="row"><span class="label">· ${esc(a.label || '账号')}</span>
         <span class="value ${tone(a)}">${esc(a.message || a.outcome || '')}</span></div>`).join('')
 }
@@ -1432,7 +1459,10 @@ function renderWeek(panel) {
   }
   if (!isDaily && panel.consecutiveDays !== undefined) parts.push(`连续 ${panel.consecutiveDays} 天`)
   if (!isDaily) parts.push(`本周已领 ${panel.claimedDays} 天，共 ${panel.totalPoints}`)
-  if (panel.accountCredits) parts.push(`账户累计 ${panel.accountCredits}`)
+  if (CURRENT === 'xiaohuanxiong') {
+    $('#xhx-balance').textContent = panel.accountCredits ?? '—'
+    $('#xhx-claim').classList.toggle('hidden', !panel.claimable && !xhxPending(providerOf(CURRENT)))
+  } else if (panel.accountCredits) parts.push(`账户累计 ${panel.accountCredits}`)
   note.textContent = parts.join(' · ')
   note.classList.remove('hidden')
 }
@@ -1548,11 +1578,15 @@ async function checkin(id) {
   try {
     const r = await api('/checkin', { method: 'POST', body: { id } })
     if (r.ok) {
-      const kind = r.result.outcome === 'claimed' ? 'ok' : r.result.outcome === 'to_claim' ? 'warn' : 'info'
+      const pending = id === 'xiaohuanxiong' && (r.result.outcome === 'not_yet'
+        || r.result.perAccount?.some(a => a.outcome === 'not_yet'))
+      const kind = pending || r.result.outcome === 'to_claim' ? 'warn' : r.result.outcome === 'claimed' ? 'ok' : 'info'
       banner(r.result.message || '签到完成', kind)
       if (r.result.panel) {
         PANELS.set(id, r.result.panel)
         if (id === CURRENT) renderWeek(r.result.panel)
+      } else if (id === 'xiaohuanxiong') {
+        PANELS.delete(id)
       } else if (id === 'epic') {
         void loadPanel(id, { force: true })
       }
@@ -1566,7 +1600,8 @@ async function checkin(id) {
       STATUS = r.status
       renderIndex()
       const st = providerOf(id)
-      if (st) renderHistory(st.state.recent)
+      if (id === 'xiaohuanxiong' && id === CURRENT && st) renderDetail()
+      else if (st) renderHistory(st.state.recent)
     } else {
       await refresh({ withPanels: false })
     }
@@ -1591,6 +1626,7 @@ async function saveProviderConfig(id) {
             enabled: $('#p-enabled').checked,
             time: $('#p-time').value || '09:00',
             catchUp: $('#p-catchup').checked,
+            ...(id === 'xiaohuanxiong' ? { autoWebClaim: $('#p-xhx-auto-web-claim').checked } : {}),
           },
         },
       },
@@ -1618,9 +1654,11 @@ let loginPoll = 0
 // 正在登录的是哪个服务：关闭弹窗时要按它去取消，不能用 CURRENT
 // （CURRENT 是「详情页在看哪个」，两者不一定一致）
 let loginTarget = ''
+let loginKind = 'login'
 async function startLogin(id, opts = {}) {
   hideBanner()
   loginTarget = id
+  loginKind = 'login'
   try {
     // WorkBuddy：国内版卡片登录国内授权页，国际版卡片登录国际授权页
     const region = id === 'buddy-intl' ? 'intl' : id === 'buddy' ? 'cn' : undefined
@@ -1779,12 +1817,86 @@ async function startLogin(id, opts = {}) {
   }
 }
 
+async function startClaim(id) {
+  hideBanner()
+  loginTarget = id
+  loginKind = 'claim'
+  try {
+    const info = await api(`/claim/start?id=${encodeURIComponent(id)}`, { method: 'POST' })
+    if (!info.ok) {
+      loginKind = 'login'
+      banner(info.message || '打开领取窗口失败', 'bad')
+      return
+    }
+    $('#login').classList.remove('hidden')
+    $('#login-title').textContent = '网页领取小浣熊积分'
+    $('#login-hint').textContent =
+      '已打开专用窗口并写入当前账号。请在窗口里点「领取积分」并完成安全验证；'
+      + `确认到账后窗口会自动关闭并记账（${Math.round((info.expiresInSec || 300) / 60)} 分钟内有效）。`
+    const codeBox = $('#login-code') && $('#login-code').closest('.code-box')
+    if (codeBox) codeBox.style.display = 'none'
+    const copyBtn = $('#copy-code')
+    if (copyBtn) copyBtn.style.display = 'none'
+    $('#login-link').style.display = 'none'
+    $('#login-paste').classList.add('hidden')
+    $('#login-paste-toggle').classList.add('hidden')
+    $('#login-status').textContent = '等待你在窗口里完成领取…'
+    clearInterval(loginPoll)
+    let ticks = 0
+    const tick = async () => {
+      ticks += 1
+      if (ticks > 1 && $('#login-status').textContent.startsWith('等待')) {
+        $('#login-status').textContent = `等待你在窗口里完成领取…（已等 ${ticks * 2} 秒）`
+      }
+      try {
+        const r = await api(`/claim/wait?id=${encodeURIComponent(id)}&poll=1`, { method: 'POST' })
+        if (r.ok) {
+          clearInterval(loginPoll)
+          loginPoll = 0
+          loginKind = 'login'
+          loginTarget = ''
+          $('#login').classList.add('hidden')
+          await refresh({ withPanels: false })
+          await loadPanel(id, { force: true })
+          banner(`小浣熊网页领取成功${r.points ? ` +${r.points}` : ''}，已到账`, 'ok')
+        } else if (!r.pending) {
+          clearInterval(loginPoll)
+          loginPoll = 0
+          loginKind = 'login'
+          if (r.code === 'XHX_WINDOW_CLOSED') {
+            $('#login-status').textContent = '领取窗口被关掉了'
+            $('#login-hint').textContent = '没领到也不会记成已签到。需要时再点一次「网页领取」。'
+          } else if (r.code === 'XHX_CLAIM_TIMEOUT') {
+            $('#login-status').textContent = r.message || '等网页领取超时了'
+            $('#login-hint').textContent = '窗口已关闭，不会记成已签到。需要时再点一次「网页领取」。'
+          } else {
+            $('#login-status').textContent = r.message || '领取失败'
+          }
+        }
+      } catch (error) {
+        clearInterval(loginPoll)
+        loginPoll = 0
+        loginKind = 'login'
+        $('#login-status').textContent = `领取失败：${error.message}`
+      }
+    }
+    loginPoll = setInterval(tick, 2000)
+    void tick()
+  } catch (error) {
+    loginKind = 'login'
+    banner(`打开领取窗口失败：${error.message}`, 'bad')
+  }
+}
+
 function closeLogin() {
   clearInterval(loginPoll)
   $('#login').classList.add('hidden')
   const target = loginTarget || CURRENT || 'minimax'
+  const kind = loginKind
   loginTarget = ''
-  void api(`/login/cancel?id=${encodeURIComponent(target)}`, { method: 'POST' }).catch(() => {})
+  loginKind = 'login'
+  const action = kind === 'claim' ? 'claim' : 'login'
+  void api(`/${action}/cancel?id=${encodeURIComponent(target)}`, { method: 'POST' }).catch(() => {})
 }
 
 /* ── 绑定 ── */

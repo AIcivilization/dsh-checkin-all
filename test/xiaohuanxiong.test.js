@@ -8,11 +8,13 @@ import { join } from 'node:path'
 import {
   authOf, tokenFromCookie, deviceIdOf, findTodayGrant, findTodayExpire,
   normalizeXhxPanel, describeXhxPanel, createXiaohuanxiongProvider, FREE_DAILY_POINTS, parseDailyPointClaim,
+  makeXhxFetch, proxyOf,
 } from '../lib/providers/xiaohuanxiong.js'
-import { cookieHeaderFrom, looksLoggedIn, chromeExecutable, waitForLogin } from '../lib/providers/xiaohuanxiong-login.js'
+import { cookieHeaderFrom, looksLoggedIn, chromeExecutable, waitForLogin, waitForDailyClaim, claimCookie } from '../lib/providers/xiaohuanxiong-login.js'
 import { addAccount, listAccounts } from '../lib/checkin-secrets.js'
 import { beijingDayKey, shiftDayKey } from '../lib/tz.js'
 import { createProviders } from '../lib/providers/index.js'
+import { loadState, pendingAccounts, providerDoneToday, recordAttempt, saveState } from '../lib/store.js'
 
 // 用「今天」当基准：小浣熊只认北京时间今天那笔 daily_grant，写死日期会过期
 const DAY = beijingDayKey()
@@ -91,6 +93,21 @@ test('小浣熊：签到表归一化——还没到账', () => {
   assert.equal(FREE_DAILY_POINTS, 300)
 })
 
+test('小浣熊：续期按北京时间跨日判断，缺失或无效的到期时间不推断为已续期', () => {
+  const day = '2026-12-31'
+  for (const [expire_at, extended] of [
+    ['2026-12-31T15:59:59.999Z', false],
+    ['2026-12-31T16:00:00Z', true],
+    [undefined, null],
+    ['invalid', null],
+  ]) {
+    const bill = { ...grantItem(300, '2026-12-31T00:00:01+08:00'), expire_at }
+    const panel = normalizeXhxPanel({ bills: [bill], day })
+    assert.equal(panel.extended, extended)
+    assert.equal(panel.claimable, false)
+  }
+})
+
 test('小浣熊：注册表里出现，且是固定北京时区', () => {
   const { list, meta } = createProviders()
   const p = list.find(x => x.id === 'xiaohuanxiong')
@@ -121,6 +138,7 @@ test('小浣熊：心跳后到账 → claimed', async () => {
       if (path.startsWith('/api/web/points/v2/bills')) {
         return json({ code: 0, data: { items: granted ? [grantItem(300)] : [] } })
       }
+      if (path.endsWith('/user_info')) return json({ code: 0, data: {} })
       if (path.startsWith('/api/web/auth/v1/devices_current_heartbeat')) {
         assert.equal(init.headers['x-client-device-id'].length > 0, true)
         granted = true
@@ -135,11 +153,18 @@ test('小浣熊：心跳后到账 → claimed', async () => {
       assert.equal(r.outcome, 'claimed')
       assert.equal(r.points, 300)
       assert.equal(r.provider, 'xiaohuanxiong')
-      // 顺序：先 balance → bills（判定未到账）→ 心跳 → 再查 bills/balance
-      assert.deepEqual(calls.slice(0, 3), [
+      // 先检查流水和每日状态，心跳已触发到账就不再发 grant。
+      assert.deepEqual(calls, [
         'GET /api/web/points/v1/balance',
         'GET /api/web/points/v2/bills?paging.limit=20&type=all',
+        'GET /api/web/office/v3/setting_info',
+        'GET /api/web/auth/v1/user_info',
+        'GET /api/web/points/v1/balance',
+        'GET /api/web/points/v2/bills?paging.limit=20&type=all',
+        'GET /api/web/office/v3/setting_info',
         'POST /api/web/auth/v1/devices_current_heartbeat',
+        'GET /api/web/points/v2/bills?paging.limit=20&type=all',
+        'GET /api/web/points/v1/balance',
       ])
     } finally {
       globalThis.fetch = origFetch
@@ -538,6 +563,8 @@ test('小浣熊：团队号走 org 的 setting_info 路径并带 X-Org-Code', as
     setFetch(async (url, init = {}) => {
       const path = String(url).replace('https://xiaohuanxiong.com', '')
       paths.push(path)
+      if (path.startsWith('/api/web/points/') || path.endsWith('/user_info')) orgs.push(init.headers['x-org-code'])
+      if (path.endsWith('/user_info')) return xhxJson({ code: 0, data: {} })
       if (path.startsWith('/api/web/points/v1/balance')) return xhxJson({ code: 0, data: { available_points: granted ? 300 : 0 } })
       if (path.startsWith('/api/web/points/v2/bills')) return xhxJson({ code: 0, data: { items: granted ? [grantItem(300)] : [] } })
       if (path.startsWith('/api/web/auth/v1/devices_current_heartbeat')) return xhxJson({ code: 0, data: {} })
@@ -555,7 +582,9 @@ test('小浣熊：团队号走 org 的 setting_info 路径并带 X-Org-Code', as
     const r = await createXiaohuanxiongProvider({ env, grantRetryMs: 0 }).run({})
     assert.equal(r.outcome, 'claimed')
     assert.ok(paths.includes('/api/web/org/user/office/v1/setting_info'))
-    assert.deepEqual(orgs, ['org-42', 'org-42'])
+    assert.ok(paths.includes('/api/web/auth/v1/user_info'))
+    assert.ok(paths.includes('/api/web/desktop/v1/login/points/grant'))
+    assert.ok(orgs.every(org => org === 'org-42'))
   })
 })
 
@@ -583,25 +612,321 @@ test('小浣熊：setting_info 500 不阻断 grant，grant 成功仍算 claimed'
   })
 })
 
-test('小浣熊：grant 返回 granted:false（今日已领过）算 already_claimed，不当失败', async () => {
+test('小浣熊：流水未刷新但 setting_info 已确认领取，签到和 dry-run 都不重复领取', async () => {
   await withXhxAccount({ cookie: 'xhx_token=tok' }, async ({ env, setFetch }) => {
-    setFetch(async (url) => {
-      const path = String(url).replace('https://xiaohuanxiong.com', '')
-      if (path.startsWith('/api/web/points/v1/balance')) return xhxJson({ code: 0, data: { available_points: 300 } })
-      if (path.startsWith('/api/web/points/v2/bills')) return xhxJson({ code: 0, data: { items: [] } })
-      if (path.startsWith('/api/web/auth/v1/devices_current_heartbeat')) return xhxJson({ code: 0, data: {} })
-      if (path === '/api/web/office/v3/setting_info') {
-        return xhxJson({ code: 0, data: { daily_point_claim: { enabled: true, status: 'claimed', points: 300 } } })
-      }
-      if (path === '/api/web/desktop/v1/login/points/grant') return xhxJson({ code: 0, data: { granted: false } })
-      return xhxJson({ code: 404 }, 404)
-    })
-    const r = await createXiaohuanxiongProvider({ env, grantRetryMs: 0 }).run({})
+    const state = mockDailyClaim(setFetch)
+    state.status = 'claimed'
+    const provider = createXiaohuanxiongProvider({ env, grantRetryMs: 0 })
+    const dry = await provider.run({ dryRun: true })
+    assert.equal(dry.outcome, 'dry-run')
+    assert.equal(dry.panel.claimable, false)
+    const r = await provider.run()
     assert.equal(r.ok, true)
     assert.equal(r.outcome, 'already_claimed')
     assert.equal(r.points, 300)
     assert.equal(r.panel.claimable, false)
-    assert.match(r.message, /已经领过/)
+    assert.deepEqual(state.posts, [])
+  })
+})
+
+// #10：桌面端 grant 回包、每日领取状态、余额和流水可以不同步。
+function mockDailyClaim(setFetch, { data = { granted: false }, after = {}, onRead, onLogin } = {}) {
+  const state = { credits: 13569, status: 'claimable', bills: [], grants: 0, posts: [], logins: 0 }
+  setFetch(async (url, init) => {
+    const path = new URL(url).pathname
+    if (init.method === 'POST') state.posts.push(path)
+    else onRead?.(state, path, init)
+    if (path === '/api/web/auth/v1/user_info') {
+      state.logins++
+      return onLogin?.(state, init) ?? xhxJson({ code: 0, data: {} })
+    }
+    if (path.endsWith('/balance')) return xhxJson({ code: 0, data: { available_points: state.credits, user_category: 'toc' } })
+    if (path.endsWith('/bills')) return xhxJson({ code: 0, data: { items: state.bills } })
+    if (path.endsWith('/devices_current_heartbeat')) return xhxJson({ code: 0, data: {} })
+    if (path.endsWith('/setting_info')) {
+      if (state.settingError) return xhxJson({ code: state.settingError }, state.settingError)
+      return xhxJson({ code: 0, data: { daily_point_claim: { enabled: true, status: state.status, points: 300 } } })
+    }
+    if (path.endsWith('/points/grant')) {
+      state.grants++
+      Object.assign(state, after)
+      return xhxJson({ code: 0, data })
+    }
+    return xhxJson({ code: 404 }, 404)
+  })
+  return state
+}
+
+test('小浣熊：user_info 登录后新到账，跳过心跳和桌面领取', async () => {
+  await withXhxAccount({ cookie: 'xhx_token=tok' }, async ({ env, setFetch }) => {
+    let request
+    const state = mockDailyClaim(setFetch, {
+      onLogin(state, init) {
+        request = init
+        state.credits += 300
+        state.bills = [grantItem(300)]
+      },
+    })
+    const provider = createXiaohuanxiongProvider({ env })
+    await provider.panel()
+    await provider.run({ dryRun: true })
+    assert.equal(state.logins, 0)
+    const r = await provider.run()
+    assert.equal(state.logins, 1)
+    assert.equal(request.method, 'GET')
+    assert.equal(request.headers.authorization, 'Bearer tok')
+    assert.equal(request.body, undefined)
+    assert.equal(r.outcome, 'claimed')
+    assert.equal(r.points, 300)
+    assert.equal(r.panel.accountCredits, 13869)
+    assert.deepEqual(state.posts, [])
+  })
+})
+
+test('小浣熊：user_info 后仅领取状态更新，也无需再次领取', async () => {
+  await withXhxAccount({ token: 'tok' }, async ({ env, setFetch }) => {
+    const state = mockDailyClaim(setFetch, {
+      onLogin(state) {
+        state.status = 'claimed'
+        state.credits += 300
+      },
+    })
+    const r = await createXiaohuanxiongProvider({ env }).run()
+    assert.equal(r.outcome, 'claimed')
+    assert.equal(r.panel.accountCredits, 13869)
+    assert.deepEqual(state.posts, [])
+  })
+})
+
+test('小浣熊：兼容 dsh-model 的 xhx_token、bills 和 amount 字段，优先使用可用余额', async () => {
+  await withXhxAccount({ xhx_token: 'tok' }, async ({ env, setFetch }) => {
+    const bill = { ...grantItem(undefined), amount: -300 }
+    for (const data of [{ bills: [bill] }, [bill]]) {
+      let bearer
+      setFetch(async (url, init) => {
+        const path = new URL(url).pathname
+        if (path.endsWith('/balance')) {
+          return xhxJson({ data: bearer ? { total: 14000, available_points: 13869 } : { total: 13569 } })
+        }
+        if (path.endsWith('/bills')) return xhxJson({ data: bearer ? data : [] })
+        if (path.endsWith('/user_info')) {
+          bearer = init.headers.authorization
+          return xhxJson({ code: 0 })
+        }
+        return xhxJson({ code: 404 }, 404)
+      })
+      const provider = createXiaohuanxiongProvider({ env })
+      assert.equal((await provider.panel()).accountCredits, 13569)
+      const r = await provider.run()
+      assert.equal(bearer, 'Bearer tok')
+      assert.equal(r.outcome, 'claimed')
+      assert.equal(r.points, 300)
+      assert.equal(r.panel.accountCredits, 13869)
+    }
+  })
+})
+
+test('小浣熊：已有 300 分只延长有效期，保留真实余额且不记新增积分', async () => {
+  await withXhxAccount({ token: 'tok' }, async ({ env, setFetch }) => {
+    const expireAt = `${shiftDayKey(DAY, 6)}T23:59:59+08:00`
+    const state = mockDailyClaim(setFetch, {
+      onLogin(state) { state.bills[0].expire_at = expireAt },
+    })
+    state.bills = [grantItem(300)]
+    const provider = createXiaohuanxiongProvider({ env })
+    const dry = await provider.run({ dryRun: true })
+    assert.equal(dry.panel.extended, false)
+    assert.equal(state.logins, 0)
+    const r = await provider.run()
+    assert.equal(r.outcome, 'already_claimed')
+    assert.equal(r.points, 0)
+    assert.equal(r.panel.dailyGrantPoints, 300)
+    assert.equal(r.panel.accountCredits, 13569)
+    assert.equal(r.panel.expireAt, expireAt)
+    assert.equal(r.panel.extended, true)
+    assert.match(r.message, /续期|延长/)
+    assert.doesNotMatch(r.message, /\+300/)
+    await recordAttempt('xiaohuanxiong', r, env)
+    assert.equal((await loadState(env)).providers.xiaohuanxiong.totalPoints, 0)
+    assert.equal((await provider.run()).outcome, 'already_claimed')
+    assert.equal(state.logins, 1, '已续期的流水无需再激活')
+    assert.deepEqual(state.posts, [])
+  })
+})
+
+test('小浣熊：user_info 登录失效停止领取，临时故障仍走心跳和桌面领取', async () => {
+  await withXhxAccount({ token: 'tok' }, async ({ env, setFetch }) => {
+    const provider = createXiaohuanxiongProvider({ env, grantRetryMs: 0 })
+    for (const status of [401, 403, 200, 500]) {
+      const state = mockDailyClaim(setFetch, {
+        onLogin: () => status === 200
+          ? xhxJson({ biz_code: '1001', msg: 'token expired private-response' })
+          : xhxJson({ code: status, message: 'private-response' }, status),
+        data: { granted: true },
+        after: { bills: [grantItem(300)], credits: 13869 },
+      })
+      const r = await provider.run()
+      assert.equal(state.logins, 1)
+      assert.doesNotMatch(r.message, /private-response/)
+      if (status === 500) {
+        assert.equal(r.outcome, 'claimed')
+        assert.deepEqual(state.posts, ['/api/web/auth/v1/devices_current_heartbeat', '/api/web/desktop/v1/login/points/grant'])
+      } else {
+        assert.equal(r.outcome, 'needs_login')
+        assert.deepEqual(state.posts, [])
+      }
+    }
+  })
+})
+
+test('小浣熊 #10：granted:false、余额不变且仍可领，不记已签，网页领取后再查才算已领', async () => {
+  await withXhxAccount({ cookie: 'xhx_token=tok' }, async ({ env, setFetch }) => {
+    const state = mockDailyClaim(setFetch)
+    const provider = createXiaohuanxiongProvider({ env, grantRetryMs: 0 })
+    const before = await provider.run({ dryRun: true })
+    assert.equal(before.panel.accountCredits, 13569)
+    assert.equal(before.panel.claimable, true)
+    assert.equal(state.grants, 0)
+    const r = await provider.run()
+    assert.equal(state.grants, 1)
+    assert.equal(r.outcome, 'not_yet')
+    assert.equal(r.points, 0)
+    assert.equal(r.panel.claimable, true)
+    assert.equal(r.panel.today.status, 2)
+    assert.equal(r.panel.claimedDays, 0)
+    assert.equal(r.panel.totalPoints, 0)
+    assert.equal(r.panel.dailyGrantPoints, 0)
+    assert.equal(r.panel.accountCredits, 13569)
+    assert.equal(r.panel.userCategory, 'toc')
+    assert.doesNotMatch(r.panel.description, /已到账|自动发/)
+    assert.match(r.message, /网页.*领取积分/)
+    assert.deepEqual((await provider.run({ dryRun: true })).panel, r.panel)
+    await recordAttempt('xiaohuanxiong', r, env)
+    const st = await loadState(env)
+    assert.equal(providerDoneToday(st, 'xiaohuanxiong'), false)
+    assert.deepEqual(st.providers.xiaohuanxiong.days, {})
+
+    Object.assign(state, { credits: 13869, status: 'claimed', bills: [grantItem(300)] })
+    const confirmed = await provider.run()
+    assert.equal(confirmed.outcome, 'already_claimed')
+    assert.equal(confirmed.panel.accountCredits, 13869)
+    assert.equal(confirmed.panel.claimable, false)
+    assert.equal(confirmed.panel.expireAt, state.bills[0].expire_at)
+    assert.equal(state.grants, 1)
+  })
+})
+
+test('小浣熊 #10：grant 后重新查到 claimed，即使流水延迟也能确认到账', async () => {
+  await withXhxAccount({ token: 'tok' }, async ({ env, setFetch }) => {
+    mockDailyClaim(setFetch, { after: { status: 'claimed', credits: 13869 } })
+    const r = await createXiaohuanxiongProvider({ env, grantRetryMs: 0 }).run()
+    assert.equal(r.outcome, 'claimed')
+    assert.equal(r.points, 300)
+    assert.equal(r.panel.accountCredits, 13869)
+    assert.equal(r.panel.claimable, false)
+  })
+})
+
+test('小浣熊 #10：升级当天复核旧版的已领记录，保留历史和已核实的领取', async () => {
+  await withXhxAccount({ token: 'tok' }, async ({ env, setFetch }) => {
+    const yesterday = shiftDayKey(DAY, -1)
+    const days = {
+      [yesterday]: { day: yesterday, outcome: 'already_claimed', points: 300 },
+      [DAY]: { day: DAY, outcome: 'already_claimed', points: 300 },
+    }
+    const id = 'xiaohuanxiong'
+    await saveState({ providers: { [id]: { days } } }, env)
+    assert.equal(providerDoneToday(await loadState(env), id), false)
+    const state = mockDailyClaim(setFetch)
+    const provider = createXiaohuanxiongProvider({ env, grantRetryMs: 0 })
+    await recordAttempt(id, await provider.run(), env)
+    const st = await loadState(env)
+    assert.deepEqual(st.providers[id].days, { [yesterday]: days[yesterday] })
+    assert.equal(st.providers[id].streak, 1)
+    state.status = 'claimed'
+    await recordAttempt(id, await provider.run(), env)
+    assert.equal(providerDoneToday(await loadState(env), id), true)
+  })
+})
+
+test('小浣熊 #10：grant 缺字段、非布尔值或 granted:true 但仍未到账，都不虚构积分', async () => {
+  await withXhxAccount({ token: 'tok' }, async ({ env, setFetch }) => {
+    const provider = createXiaohuanxiongProvider({ env, grantRetryMs: 0 })
+    for (const data of [{}, { granted: 'false' }, { granted: true, popup: { points: 300 } }]) {
+      mockDailyClaim(setFetch, { data })
+      const r = await provider.run()
+      assert.equal(r.outcome, 'not_yet')
+      assert.equal(r.points, 0)
+      assert.equal(r.panel.claimable, true)
+      assert.equal(r.panel.totalPoints, 0)
+    }
+  })
+})
+
+test('小浣熊 #10：领后复查 401 提示重新登录，服务异常不记成功', async () => {
+  await withXhxAccount({ token: 'tok' }, async ({ env, setFetch }) => {
+    const provider = createXiaohuanxiongProvider({ env, grantRetryMs: 0 })
+    for (const [settingError, outcome] of [[401, 'needs_login'], [500, 'not_yet']]) {
+      mockDailyClaim(setFetch, { after: { settingError } })
+      const r = await provider.run()
+      assert.equal(r.outcome, outcome)
+      assert.equal(r.points, 0)
+    }
+  })
+})
+
+test('小浣熊 #10：granted:true 后流水延迟，只复查不重复领取，采用实际到账的分值', async () => {
+  await withXhxAccount({ token: 'tok' }, async ({ env, setFetch }) => {
+    let checks = 0
+    const state = mockDailyClaim(setFetch, {
+      data: { granted: true, popup: { points: 300 } },
+      onRead(state, path) {
+        if (state.grants && path.endsWith('/balance') && ++checks === 2) {
+          state.bills = [grantItem(500)]
+          state.credits += 500
+        }
+      },
+    })
+    const r = await createXiaohuanxiongProvider({ env, grantRetryMs: 0 }).run()
+    assert.equal(state.grants, 1)
+    assert.equal(checks, 2)
+    assert.equal(r.outcome, 'claimed')
+    assert.equal(r.points, 500)
+    assert.equal(r.panel.accountCredits, 14069)
+  })
+})
+
+test('小浣熊 #10：领后读余额断网不拼接旧面板，日志只记录 grant 状态', async () => {
+  await withXhxAccount({ token: 'private-token' }, async ({ env, setFetch }) => {
+    const logs = []
+    mockDailyClaim(setFetch, {
+      data: { granted: false, detail: 'private-response' },
+      onRead(state, path) {
+        if (state.grants && path.endsWith('/balance')) throw new Error('offline')
+      },
+    })
+    const r = await createXiaohuanxiongProvider({ env, log: msg => logs.push(msg) }).run()
+    assert.equal(r.outcome, 'not_yet')
+    assert.equal(r.points, 0)
+    assert.equal(r.panel, null)
+    assert.match(logs.join(' '), /code=0 granted=false/)
+    assert.doesNotMatch(logs.join(' '), /private-token|private-response/)
+  })
+})
+
+test('小浣熊 #10：一个账号已领，另一个未到账仍需重试', async () => {
+  await withXhxAccount({ token: 'tok', name: '主号' }, async ({ env, setFetch }) => {
+    await addAccount('xiaohuanxiong', { token: 'tok2', name: '小号' }, env)
+    mockDailyClaim(setFetch, {
+      onRead(state, path, init) {
+        state.bills = init.headers.authorization === 'Bearer tok' ? [grantItem(300)] : []
+      },
+    })
+    const r = await createXiaohuanxiongProvider({ env, grantRetryMs: 0 }).run()
+    await recordAttempt('xiaohuanxiong', r, env)
+    const st = await loadState(env)
+    assert.deepEqual(pendingAccounts(st, 'xiaohuanxiong').map(a => a.label), ['小号'])
+    assert.equal(providerDoneToday(st, 'xiaohuanxiong'), false)
   })
 })
 
@@ -657,5 +982,150 @@ test('小浣熊：面板读流水为空时用 setting_info 的 daily_point_claim
     assert.equal(panel.today.status, 3)
     assert.equal(panel.dailyGrantPoints, 300)
     assert.equal(panel.accountCredits, 13869)
+  })
+})
+
+// ── 网页人工验证领取：插件不绕过验证码，只负责注入登录态并确认到账 ──
+
+test('小浣熊：网页领取等待到账，忽略临时接口异常，窗口关闭立即停止', async () => {
+  let calls = 0
+  const pending = normalizeXhxPanel({ balance: { availablePoints: 10800 }, bills: [] })
+  const claimed = normalizeXhxPanel({ balance: { availablePoints: 11100 }, bills: [grantItem(300)] })
+  const panel = await waitForDailyClaim({
+    client: { send: async () => ({ result: { value: 1 } }) },
+    pollIntervalMs: 1,
+    verify: async () => {
+      calls += 1
+      if (calls === 1) return pending
+      if (calls === 2) throw Object.assign(new Error('temporary'), { code: 'XHX_HTTP_ERROR' })
+      return claimed
+    },
+  })
+  assert.equal(calls, 3)
+  assert.equal(panel.claimable, false)
+  assert.equal(panel.dailyGrantPoints, 300)
+
+  await assert.rejects(waitForDailyClaim({
+    client: { send: async () => { throw new Error('closed') } },
+    verify: async () => pending,
+  }), { code: 'XHX_WINDOW_CLOSED' })
+})
+
+test('小浣熊：网页领取用当前账号打开专用窗口，轮询到账后返回 claimed 结果', async () => {
+  await withXhxAccount({ token: 'tok-web', name: '主号' }, async ({ env }) => {
+    let options
+    let resolvePanel
+    const provider = createXiaohuanxiongProvider({
+      env,
+      claimRun: async (opts) => {
+        options = opts
+        return await new Promise((resolve, reject) => {
+          resolvePanel = resolve
+          opts.signal.addEventListener('abort', () => reject(Object.assign(new Error('领取已取消'), { code: 'XHX_CLAIM_ABORTED' })))
+        })
+      },
+    })
+    const started = await provider.claimStart({ executable: '/fake/chrome', timeoutMs: 30_000 })
+    assert.equal(started.opened, true)
+    assert.equal(options.token, 'tok-web')
+    assert.equal(options.executable, '/fake/chrome')
+    assert.match(options.profileDir, /browser[\\/]xiaohuanxiong$/)
+    const pending = await provider.claimWait({ poll: true, timeoutMs: 5 })
+    assert.equal(pending.pending, true)
+    assert.equal(pending.code, 'XHX_CLAIM_STILL_WAITING')
+    resolvePanel(normalizeXhxPanel({ balance: { availablePoints: 11100 }, bills: [grantItem(300)] }))
+    const r = await provider.claimWait({ timeoutMs: 100 })
+    assert.equal(r.ok, true)
+    assert.equal(r.outcome, 'claimed')
+    assert.equal(r.points, 300)
+    assert.equal(r.panel.claimable, false)
+    await assert.rejects(provider.claimWait(), { code: 'XHX_NO_PENDING_CLAIM' })
+  })
+})
+
+test('小浣熊：网页领取可取消，取消信号会传给浏览器窗口', async () => {
+  await withXhxAccount({ token: 'tok-web' }, async ({ env }) => {
+    let signal
+    const provider = createXiaohuanxiongProvider({
+      env,
+      claimRun: async (opts) => {
+        signal = opts.signal
+        return await new Promise(() => {})
+      },
+    })
+    await provider.claimStart({ executable: '/fake/chrome' })
+    assert.equal(signal.aborted, false)
+    provider.cancelClaim()
+    assert.equal(signal.aborted, true)
+    await assert.rejects(provider.claimWait(), { code: 'XHX_NO_PENDING_CLAIM' })
+  })
+})
+
+test('小浣熊：网页领取写入的登录 cookie 必须可被页面 JS 读取（非 httpOnly）', () => {
+  const c = claimCookie('tok-web')
+  assert.equal(c.name, 'xhx_token')
+  assert.equal(c.value, 'tok-web')
+  assert.equal(c.url, 'https://xiaohuanxiong.com/')
+  assert.equal(c.secure, true)
+  assert.equal(c.httpOnly, false)
+})
+
+// ── 代理出口：VPS 出口 IP 被站点 WAF 拦截时，可显式配置 HTTP/HTTPS 代理 ──
+
+test('小浣熊：代理配置优先用账号设置，其次环境变量，拒绝无效地址', () => {
+  assert.equal(proxyOf({ proxy: ' http://a:1 ' }, { DSH_CHECKIN_ALL_XHX_PROXY: 'http://b:2' }), 'http://a:1')
+  assert.equal(proxyOf({}, { DSH_CHECKIN_ALL_XHX_PROXY: ' http://b:2 ' }), 'http://b:2')
+  assert.equal(proxyOf({}, {}), '')
+  assert.throws(() => makeXhxFetch('not a url'), (e) => e.code === 'XHX_BAD_PROXY')
+  assert.throws(() => makeXhxFetch('socks5://127.0.0.1:1080'), (e) => e.code === 'XHX_BAD_PROXY')
+})
+
+test('小浣熊：配置 HTTP 代理后请求实际通过 CONNECT 隧道转发', async (t) => {
+  const http = await import('node:http')
+  const net = await import('node:net')
+  const target = http.createServer((req, res) => {
+    res.writeHead(200, { 'content-type': 'application/json' })
+    res.end(JSON.stringify({ ok: true, path: req.url }))
+  })
+  await new Promise((resolve) => target.listen(0, '127.0.0.1', resolve))
+  let tunnels = 0
+  const proxy = http.createServer((req, res) => {
+    const url = new URL(req.url)
+    const upstream = http.request({
+      hostname: url.hostname, port: url.port, path: `${url.pathname}${url.search}`, method: req.method, headers: req.headers,
+    }, (up) => { res.writeHead(up.statusCode, up.headers); up.pipe(res) })
+    req.pipe(upstream)
+  })
+  proxy.on('connect', (req, clientSocket, head) => {
+    tunnels += 1
+    const [host, port] = req.url.split(':')
+    const upstream = net.connect(Number(port), host, () => {
+      clientSocket.write('HTTP/1.1 200 Connection Established\r\n\r\n')
+      if (head && head.length) upstream.write(head)
+      upstream.pipe(clientSocket)
+      clientSocket.pipe(upstream)
+    })
+    upstream.on('error', () => clientSocket.destroy())
+  })
+  await new Promise((resolve) => proxy.listen(0, '127.0.0.1', resolve))
+  t.after(() => {
+    proxy.closeAllConnections?.()
+    target.closeAllConnections?.()
+    proxy.close()
+    target.close()
+  })
+  const fetchImpl = makeXhxFetch(`http://127.0.0.1:${proxy.address().port}`)
+  const response = await fetchImpl(`http://127.0.0.1:${target.address().port}/ping`, { signal: AbortSignal.timeout(3_000) })
+  assert.equal(response.status, 200)
+  assert.deepEqual(await response.json(), { ok: true, path: '/ping' })
+  assert.equal(tunnels, 1)
+})
+
+test('小浣熊：环境变量代理无效时明确报 XHX_BAD_PROXY', async () => {
+  await withXhxAccount({ token: 'tok' }, async ({ env }) => {
+    env.DSH_CHECKIN_ALL_XHX_PROXY = 'socks5://127.0.0.1:1080'
+    const provider = createXiaohuanxiongProvider({ env })
+    await assert.rejects(provider.run(), { code: 'XHX_BAD_PROXY' })
+    await assert.rejects(provider.panel(), { code: 'XHX_BAD_PROXY' })
   })
 })
