@@ -5,12 +5,12 @@
 [![license](https://img.shields.io/npm/l/dsh-checkin-all?style=flat-square&color=green)](./LICENSE)
 [![node](https://img.shields.io/node/v/dsh-checkin-all?style=flat-square&logo=node.js)](https://nodejs.org)
 [![dsh](https://img.shields.io/badge/dsh-%E2%89%A50.2.0-4B32C3?style=flat-square)](https://github.com/deepseek-ai/dsh)
-[![tests](https://img.shields.io/badge/tests-351%20passing-brightgreen?style=flat-square)](./test)
-[![services](https://img.shields.io/badge/%E5%86%85%E7%BD%AE%E6%9C%8D%E5%8A%A1-15-2f6bff?style=flat-square)](#支持的服务)
+[![tests](https://img.shields.io/badge/tests-368%20passing-brightgreen?style=flat-square)](./test)
+[![services](https://img.shields.io/badge/%E5%86%85%E7%BD%AE%E6%9C%8D%E5%8A%A1-16-2f6bff?style=flat-square)](#支持的服务)
 
 **签到 / 自动签到 / 每日签到 / 打卡 / 领积分 / 多账号 / DIY 自定义签到 / Epic 免费游戏 / 每周喜加一 / DeepSeek Harness 插件**
 
-每天自动给 **MiniMax Code**、**WPS 灵犀**、**百度 DuMate（搭子）**、**AStudio（星火）**、**Qoder**、**Trae**、**豆包**、**华为 CodeArts**、**腾讯 WorkBuddy**（国内版 / 国际版）、**商汤小浣熊**、**天翼 AI（TeleAgent）**、**OfficeAce（华为云）**、**有道 LobsterAI** 签到领积分；顺带盯着 **Epic 每周免费游戏**——本周送哪几款、你领了没，到点提醒，多账号各领各的。
+每天自动给 **MiniMax Code**、**WPS 灵犀**、**百度 DuMate（搭子）**、**AStudio（星火）**、**Qoder**、**Trae**、**豆包**、**华为 CodeArts**、**腾讯 WorkBuddy**（国内版 / 国际版）、**商汤小浣熊**、**天翼 AI（TeleAgent）**、**OfficeAce（华为云）**、**有道 LobsterAI**、**Tripo AI** 签到领积分；顺带盯着 **Epic 每周免费游戏**——本周送哪几款、你领了没，到点提醒，多账号各领各的。
 
 **没在列表里的服务，可以自己 DIY 签到**——面板点「＋ 添加签到服务」，让 DSH 的 AI 帮你查接口，或直接贴一份 JSON，导入就变成新卡片。
 
@@ -24,7 +24,7 @@
 
 ## 四个重点能力
 
-### 1. 内置 15 个服务，开箱即用
+### 1. 内置 16 个服务，开箱即用
 
 各服务的登录方式见下方「支持的服务」。Windows 和 Linux 上使用 [Qoder](#qoder) 需要个人访问令牌（PAT）。
 
@@ -88,7 +88,7 @@ node bin/dsh-checkin-all.js set lingxi "<sid>" --name 小号
 
 **本机 App 登录的账号和面板添加的账号可以一起签。** 例如在 macOS 上，面板添加第二个 Qoder 账号后，本机 Qoder App 登录的账号仍会参与签到。
 
-支持多账号的：灵犀、DuMate、AStudio、Qoder、Trae、豆包、CodeArts、WorkBuddy（国内版 / 国际版）、小浣熊、TeleAgent、OfficeAce、LobsterAI，以及**所有 DIY 的自定义服务**。
+支持多账号的：灵犀、DuMate、AStudio、Qoder、Trae、豆包、CodeArts、WorkBuddy（国内版 / 国际版）、小浣熊、TeleAgent、OfficeAce、LobsterAI、Tripo AI，以及**所有 DIY 的自定义服务**。
 （MiniMax 例外：凭据是 App 的 OAuth 文件且 refresh token 一次性，不适合多账号。）
 
 ### 4. Epic 每周免费游戏：到点提醒，多账号各领各的
@@ -119,6 +119,7 @@ Epic 每周四（北京时间周五 0:00 前后）换一批免费游戏，忘了
 | 天翼 AI（TeleAgent） | 点「登录」弹一个独立浏览器窗口，自己登录即自动取 token（也可手贴 operationToken） | 积分 | ✅ | **北京时间** |
 | OfficeAce（华为云，实验） | 点「登录」用华为云账号在浏览器里登录（每登一次加一个账号） | 积分 | ✅ | **北京时间** |
 | 有道 LobsterAI | 自动读本机 LobsterAI 桌面端登录（只读），也可点「登录」在浏览器里授权，或手贴令牌 | 积分 | ✅ | **北京时间** |
+| [Tripo AI](#tripo-ai) | 选择 Studio 国内站或国际站，粘贴 `ory_kratos_session` 的值 | 积分 | ✅ | **北京时间** |
 | Epic 免费游戏 | 可选：设备码登录 Epic（一次长期有效），自动查游戏库；不登录就手动标记 | 款 | ✅ | **北京时间** |
 | **自定义服务** | 面板「添加签到服务」，AI 生成或自己贴 JSON | 自定义 | ✅ | **北京时间** |
 
@@ -224,11 +225,11 @@ node bin/dsh-checkin-all.js unset lingxi   # 删除某个服务的手动凭据�
 
 命令：`/checkin 状态｜签到 [服务]｜时间 09:00｜开启｜关闭｜登录`（`/minimax` 是别名）
 
-服务名：`minimax`（MiniMax Code）/ `lingxi`（WPS 灵犀）/ `dumate`（百度 DuMate）/ `astudio`（AStudio）/ `qoder`（Qoder）/ `trae`（Trae）/ `doubao`（豆包）/ `codearts`（华为 CodeArts）/ `buddy`（腾讯 WorkBuddy）/ `buddy-intl`（腾讯 WorkBuddy 国际版）/ `xiaohuanxiong`（商汤小浣熊）/ `teleagent`（天翼 AI）
+服务名：`minimax`（MiniMax Code）/ `lingxi`（WPS 灵犀）/ `dumate`（百度 DuMate）/ `astudio`（AStudio）/ `qoder`（Qoder）/ `trae`（Trae）/ `doubao`（豆包）/ `codearts`（华为 CodeArts）/ `buddy`（腾讯 WorkBuddy）/ `buddy-intl`（腾讯 WorkBuddy 国际版）/ `xiaohuanxiong`（商汤小浣熊）/ `teleagent`（天翼 AI）/ `tripo`（Tripo AI）
 
 ## 加新的签到服务（不写代码）
 
-内置 15 个服务，但外面还有一堆能签到的站点。面板底部有个 **「＋ 添加签到服务」**，
+内置 16 个服务，但外面还有一堆能签到的站点。面板底部有个 **「＋ 添加签到服务」**，
 点开有两条路：
 
 ### 方式一：让 DSH 的 AI 帮你做（推荐）
@@ -336,7 +337,7 @@ node bin/dsh-checkin-all.js set lingxi "<另一个 wps_sid>" --name 小号
 - **凭据 / 记账 / 设置文件读改写整段加锁**（进程内排队 + 跨进程锁文件）：续期写回、面板加账号、
   几个服务同时记账都不会互相覆盖。`secrets.json` 万一被改坏，会拒绝写入而不是当成空的把账号全清掉。
 
-支持多账号的：灵犀、DuMate、AStudio、Qoder、Trae、豆包、CodeArts、WorkBuddy、WorkBuddy 国际版、小浣熊、TeleAgent、OfficeAce、LobsterAI。
+支持多账号的：灵犀、DuMate、AStudio、Qoder、Trae、豆包、CodeArts、WorkBuddy、WorkBuddy 国际版、小浣熊、TeleAgent、OfficeAce、LobsterAI、Tripo AI。
 **MiniMax 例外**——它的凭据是 App 里的 OAuth 文件（`~/.minimax/auth/`），
 天然只有一份，且 refresh token 一次性，不适合手动塞多份 token。
 
@@ -860,6 +861,24 @@ dsh-checkin-all set teleagent "整条 Cookie 串" --name 主号
 - 令牌过期自动用 refreshToken 续期，新令牌写回 `secrets.json`（手动账号）或 `manual.lobsterai.localRefreshed`（本机账号，不改桌面端数据）；续期被拒显示「登录已过期」
 - 「今天」按**北京时间**算（活动时区 `Asia/Shanghai`）
 
+### Tripo AI
+
+[Tripo App 每日签到](https://www.tripo3d.ai/zh/product-doc/app)的奖励与 Studio 共用。通常每天 50 积分，连续签到第 7 天 150 积分，以当次回执为准。[Studio 的月赠积分](https://www.tripo3d.ai/zh/product-doc/studio/getting-started/pricing-credits)单独计算，开发者 API 额度独立。
+
+1. 用 Tripo App 的同一账号登录 Studio [国内站](https://studio.tripo3d.com/)或[国际站](https://studio.tripo3d.ai/)。在浏览器开发者工具的「应用 → 存储 → Cookies」中只复制 `ory_kratos_session` 的值。请勿发送给他人或贴到聊天中。
+2. 在「自动签到 → Tripo AI → 配置凭据」选择同一站点，粘贴并添加账号。点「立刻签到」领取，也可等待每日自动签到。登录过期时在「保存到」中选择要更新的账号，填写新值并点「更新凭据」。
+3. 也可以用命令行。在 macOS 上复制好 Cookie 值后执行以下命令。国际站用 `global`，国内站把它换成 `cn`。通过标准输入传入的值不会出现在命令历史中。
+
+```bash
+pbpaste | dsh-checkin-all set tripo --region global --stdin --name 主号
+dsh-checkin-all checkin tripo --dry
+dsh-checkin-all checkin tripo
+```
+
+`--dry` 和面板刷新只查询签到状态。领取时先跳过今天已签的账号，只有收到 `CHECKIN_RESULT_GRANTED` 才记录本次奖励，月度上限不记成签到成功。多账号逐个领取并按账号记账。
+
+登录 Cookie 仅发送到所选站点的认证服务（`auth-cn.tripo3d.com` 或 `auth.tripo3d.ai`）。换得的短期令牌只在内存中使用，调用对应的 `msapi.tripo3d.com` 或 `msapi.tripo3d.ai`。接口可能随 App 版本变化，首次使用建议在 Studio 核对余额。
+
 ### Epic 每周免费游戏
 
 Epic 每周免费游戏（`lib/providers/epic.js`、`lib/providers/epic-login.js`）是半自动的：插件只看列表、查游戏库、提醒，**不替你下单**（结账有风控和验证码，全自动既不稳也容易违反用户协议）：
@@ -947,6 +966,7 @@ node --test "test/*.test.js"
 `MiniMax Code` `WPS 灵犀` `百度 DuMate` `搭子` `AStudio` `星火` `Qoder` `Trae` `豆包`
 `华为 CodeArts` `华为云` `OfficeAce` `腾讯 WorkBuddy` `WorkBuddy 国际版` `workbuddy.ai` `CodeBuddy` `商汤小浣熊` `小浣熊` `xiaohuanxiong`
 `天翼 AI` `TeleAgent` `teleagent` `agent.teleai.com.cn`
+`Tripo AI` `Tripo App` `tripo` `tripo3d`
 `有道` `有道 LobsterAI` `LobsterAI` `lobsterai` `lobsterai.youdao.com` `网易有道`
 `Epic Games` `Epic Games Store` `Epic游戏商城` `epicgames.com`
 

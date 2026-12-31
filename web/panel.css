@@ -138,6 +138,11 @@ h2 { margin: 0; font-size: 13px; font-weight: 600; }
 .field > label:not(.switch) { color: var(--t2); font-size: 12.5px; min-width: 68px; }
 .switch { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: 12.5px; color: var(--t2); }
 .switch input { width: 15px; height: 15px; accent-color: var(--accent); cursor: pointer; }
+#cred-card select, #cred-card input[type="password"] {
+  max-width: 100%; box-sizing: border-box; padding: 6px 8px; font: inherit;
+  border: 1px solid var(--line); border-radius: 7px; background: var(--panel-2); color: var(--text);
+}
+#cred-card input[type="password"] { flex: 1; min-width: 140px; }
 input[type="time"] {
   font-family: inherit; font-size: 12.5px; padding: 3px 8px; border-radius: 7px;
   border: 1px solid var(--line); background: var(--panel-2); color: var(--text);

@@ -129,6 +129,7 @@ const ICON_FILES = {
   officeace: 'officeace.png',
   epic: 'epic.svg',
   lobsterai: 'lobsterai.png',
+  tripo: 'tripo.svg',
 }
 function serviceIcon(p, cls = '') {
   const file = ICON_FILES[p.id]
@@ -422,7 +423,7 @@ function renderDetail() {
   // 浏览器授权式登录（没有设备码，弹窗里只显示「等待浏览器授权」）
   const browserLogin = p.id === 'codearts' || p.id === 'buddy' || p.id === 'buddy-intl' || p.id === 'officeace' || p.id === 'lobsterai' || WINDOW_LOGIN_IDS.includes(p.id)
   // 支持手动配置凭据的服务
-  const canManual = ['lingxi', 'dumate', 'astudio', 'trae', 'codearts', 'xiaohuanxiong', 'teleagent', 'lobsterai'].includes(p.id)
+  const canManual = ['lingxi', 'dumate', 'astudio', 'trae', 'codearts', 'xiaohuanxiong', 'teleagent', 'lobsterai', 'tripo'].includes(p.id)
   // 只能登录、不能手填凭据，但也有多个账号要列出来（可删）
   const listOnly = p.id === 'officeace' || p.id === 'epic'
   const isDoubao = p.id === 'doubao'
@@ -439,6 +440,7 @@ function renderDetail() {
     codearts: '华为云 AK/SK：access_key_id,secret_access_key[,security_token]（逗号分隔）',
     xiaohuanxiong: 'xhx_token 的值，或整条 Cookie（不想手填就点上面的「登录」，弹窗口自己登）',
     teleagent: 'operationToken 的值，或整条 Cookie（不想手填就点上面的「登录」，弹窗口自己登）',
+    tripo: 'ory_kratos_session',
     lobsterai: 'accessToken 或 accessToken,refreshToken（逗号分隔），也可以直接粘贴 {"accessToken":"…","refreshToken":"…"}',
   }[p.id]
 
@@ -598,9 +600,25 @@ function renderDetail() {
         : '每点一次上面的「登录」就加一个账号（同一个华为云项目再登录是更新那个账号）。每个账号各签各的，互不影响。'}</p>
       <div class="actions"><button class="btn" id="btn-cred-clear">清空全部</button><span id="cred-msg" class="hint"></span></div>` : `
       ${p.id === 'lobsterai' ? `<p class="hint">这台电脑上装了 <b>LobsterAI 桌面端</b>并登录着的，会自动读它的登录状态（只读，不改 App 的数据），不用在这里配。要加别的号：点上面的「登录」在浏览器里授权一次，或手动粘贴令牌（accessToken 30 天、refreshToken 180 天，过期会自动续）。</p>` : ''}
+      ${p.id === 'tripo' ? `
+      <p class="hint">用 Tripo App 的同一账号登录 Studio。在浏览器开发者工具的「应用 → Cookies」中只复制下方 Cookie 的值。保存后点「立刻签到」即可领取，奖励与 Studio 共用。</p>
+      <div class="field">
+        <label for="tripo-account">保存到</label>
+        <select id="tripo-account"><option value="">新增账号</option></select>
+      </div>
+      <div class="field">
+        <label for="tripo-region">Studio 站点</label>
+        <select id="tripo-region">
+          <option value="">请选择登录的站点</option>
+          <option value="cn">国内站 · studio.tripo3d.com</option>
+          <option value="global">国际站 · studio.tripo3d.ai</option>
+        </select>
+      </div>` : ''}
       <div class="field">
         <label for="cred-value">${esc(manualHint)}</label>
-        <textarea id="cred-value" rows="3" placeholder="${esc(manualHint)}"></textarea>
+        ${p.id === 'tripo'
+          ? '<input type="password" id="cred-value" autocomplete="off" placeholder="仅粘贴此 Cookie 的值">'
+          : `<textarea id="cred-value" rows="3" placeholder="${esc(manualHint)}"></textarea>`}
       </div>
       <div class="field">
         <label for="cred-name">备注名（可选，多账号时区分用）</label>
@@ -616,7 +634,7 @@ function renderDetail() {
 
     ${isEpic ? '' : `<section class="card">
       <div class="card-head">
-        <h2 id="week-title">本周签到表</h2>
+        <h2 id="week-title">${p.id === 'tripo' ? 'Tripo App 每日签到' : '本周签到表'}</h2>
         <button class="btn tiny" id="btn-refresh">刷新</button>
       </div>
       <div id="week" class="week"><span class="muted">读取中…</span></div>
@@ -711,7 +729,10 @@ function renderDetail() {
   const credBtn = $('#btn-cred')
   const credCard = $('#cred-card')
   if (credCard) {
-    if (credBtn) credBtn.onclick = () => { credCard.scrollIntoView({ behavior: 'smooth', block: 'center' }) }
+    if (credBtn) credBtn.onclick = () => {
+      if (credCard.classList.contains('collapsed')) credCard.querySelector('.card-head').click()
+      credCard.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    }
     const saveBtn = $('#btn-cred-save')
     if (saveBtn) saveBtn.onclick = () => saveCredential(p.id)
     $('#btn-cred-clear').onclick = () => clearCredential(p.id)
@@ -960,6 +981,12 @@ function accountRows(accounts) {
 /** 读某个服务的手动凭据状态（脱敏，只显示「已配置」） */
 /** 各服务的凭据字段（多账号里每个账号存的就是这些） */
 const CRED_FIELDS = {
+  tripo: session => {
+    const region = $('#tripo-region').value
+    const id = $('#tripo-account').value
+    if (!region) return { error: '请选择登录的 Tripo Studio 站点' }
+    return { region, session, ...(id ? { id } : {}) }
+  },
   lingxi: (v) => ({ wps_sid: v }),
   dumate: (v) => ({ cookie: v }),
   astudio: (v) => {
@@ -1035,6 +1062,18 @@ async function loadCredentialStatus(id) {
     const r = await api(`/accounts?provider=${encodeURIComponent(id)}`)
     if (!r.ok) { box.innerHTML = `<span class="muted">${esc(r.message || '读取失败')}</span>`; return }
     const list = r.accounts || []
+    if (id === 'tripo' && box.isConnected) {
+      const target = $('#tripo-account')
+      target.length = 1
+      for (const a of list) target.add(new Option(`更新 ${a.name || '#' + a.id}（${a.region === 'global' ? '国际站' : '国内站'}）`, a.id))
+      target.onchange = () => {
+        const a = list.find(item => item.id === target.value)
+        $('#tripo-region').value = a?.region || ''
+        $('#cred-name').value = a?.name || ''
+        $('#cred-value').value = ''
+        $('#btn-cred-save').textContent = a ? '更新凭据' : '添加账号'
+      }
+    }
     if (status) {
       status.textContent = list.length ? `${list.length} 个账号` : '还没有账号'
       status.className = list.length ? 'hint ok' : 'hint'
@@ -1074,7 +1113,7 @@ async function saveCredential(id) {
       if (msg) { msg.textContent = `已添加（#${r.id}）`; setTimeout(() => { if (msg) msg.textContent = '' }, 2500) }
       $('#cred-value').value = ''
       if ($('#cred-name')) $('#cred-name').value = ''
-      loadCredentialStatus(id)
+      if (id === 'tripo') PANELS.delete(id)
       await refresh({ withPanels: false })
     } else if (msg) {
       msg.textContent = r.message || '添加失败'
@@ -1091,7 +1130,7 @@ async function removeCredentialAccount(id, accountId) {
     const r = await api(`/accounts?provider=${encodeURIComponent(id)}&id=${encodeURIComponent(accountId)}`, { method: 'DELETE' })
     if (r.ok) {
       if (msg) { msg.textContent = '已删除'; setTimeout(() => { if (msg) msg.textContent = '' }, 2500) }
-      loadCredentialStatus(id)
+      if (id === 'tripo') PANELS.delete(id)
       await refresh({ withPanels: false })
     } else if (msg) {
       msg.textContent = r.message || '删除失败'
@@ -1111,7 +1150,7 @@ async function clearCredential(id) {
       await api(`/accounts?provider=${encodeURIComponent(id)}&id=${encodeURIComponent(a.id)}`, { method: 'DELETE' })
     }
     if (msg) { msg.textContent = '已清空'; setTimeout(() => { if (msg) msg.textContent = '' }, 2500) }
-    loadCredentialStatus(id)
+    if (id === 'tripo') PANELS.delete(id)
     await refresh({ withPanels: false })
   } catch (e) {
     if (msg) msg.textContent = `清空失败：${e.message}`
@@ -1414,7 +1453,7 @@ function renderWeek(panel) {
   // 「每日登录积分」型服务（如 AStudio）：只显示今天一天，标题改成「每日登录」
   const isDaily = panel.style === 'daily'
   const title = $('#week-title')
-  if (title) title.textContent = isDaily ? '每日登录积分' : '本周签到表'
+  if (title) title.textContent = panel.title || (isDaily ? '每日登录积分' : '本周签到表')
 
   if (isDaily) {
     const day = panel.days[0]
@@ -1423,7 +1462,7 @@ function renderWeek(panel) {
     const tag = day.tag || (done ? '已到账' : '可领取')
     box.innerHTML = `<div class="day ${done ? 'claimed' : day.status === 2 ? 'claimable' : ''} today">
       <div class="no">今天</div>
-      <div class="pts">+${day.points}</div>
+      ${day.points == null ? '' : `<div class="pts">+${esc(day.points)}</div>`}
       <div class="tag">${esc(tag)}</div>
     </div>`
   } else {
@@ -1591,7 +1630,8 @@ async function checkin(id) {
         void loadPanel(id, { force: true })
       }
     } else {
-      banner(r.message || '签到失败', 'bad')
+      if (id === 'tripo') PANELS.delete(id)
+      banner(r.message || r.result?.message || '签到失败', 'bad')
       if (r.code === 'AUTH_REQUIRED' || r.code === 'AUTH_INVALID_GRANT') {
         banner(`${r.message}。点这里用设备码登录。`, 'warn', { label: '去登录', onClick: () => startLogin('minimax') })
       }
@@ -1600,7 +1640,7 @@ async function checkin(id) {
       STATUS = r.status
       renderIndex()
       const st = providerOf(id)
-      if (id === 'xiaohuanxiong' && id === CURRENT && st) renderDetail()
+      if ((id === 'xiaohuanxiong' || id === 'tripo') && id === CURRENT && st) renderDetail()
       else if (st) renderHistory(st.state.recent)
     } else {
       await refresh({ withPanels: false })
@@ -1952,7 +1992,10 @@ $('#copy-code').onclick = async () => {
 
 refresh()
 // 面板开着的时候每分钟对一次表（App 那边也可能刚签过）
-setInterval(() => { if (!document.hidden) void refresh({ withPanels: false }) }, 60_000)
+setInterval(() => {
+  // 定时重画面板会清空还未提交的凭据。
+  if (!document.hidden && !$('#cred-value')?.value) void refresh({ withPanels: false })
+}, 60_000)
 
 /* ── 添加签到服务 ── */
 

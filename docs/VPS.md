@@ -178,6 +178,19 @@ dsh-checkin-all checkin --dry   # 只看不签
 
 ---
 
+## Tripo AI
+
+在 VPS 的签到面板打开「Tripo AI → 配置凭据」，选择与登录页面一致的 Studio 站点，只粘贴 `ory_kratos_session` 的值。VPS 无需安装 Tripo App。请使用可信的 HTTPS 连接或 SSH 隧道访问面板。
+
+也可以从本机通过 SSH 管道传入凭据。例如，macOS 上先复制国际站 Cookie 的值，再执行以下命令。将 `my-vps` 换成实际的 SSH 目标，国内站把 `global` 换成 `cn`。请用运行插件的同一用户执行。
+
+```bash
+pbpaste | ssh my-vps 'dsh-checkin-all set tripo --region global --stdin'
+ssh my-vps 'dsh-checkin-all checkin tripo --dry'
+```
+
+确认查询正常后，去掉 `--dry` 即可领取。详见 [Tripo AI 设置](../README.md#tripo-ai)。
+
 ## 有道 LobsterAI（VPS 上怎么用）
 
 和灵犀 / 搭子 / AStudio 一样，最省事的是直接同步本机登录态：

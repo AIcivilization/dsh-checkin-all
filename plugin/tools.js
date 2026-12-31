@@ -27,6 +27,7 @@ const hasPanelDays = panel => Boolean(panel && Array.isArray(panel.days) && pane
 
 function panelText(panel, unit = '分') {
   if (!hasPanelDays(panel)) return '签到表读不出来'
+  if (panel.style === 'daily' && panel.noteText) return panel.noteText
   const rows = panel.days.map(day => {
     const mark = day.isToday ? ' ←今天' : ''
     const bonus = day.bonusPoints ? `+${day.bonusPoints}奖励` : ''
@@ -46,6 +47,7 @@ function loginHint(id) {
   if (id === 'xiaohuanxiong' || id === 'teleagent') return '（点面板上的「登录」，会弹一个浏览器窗口让你自己登；登完自动保存）'
   if (id === 'codearts' || id === 'buddy' || id === 'buddy-intl') return '（点面板上的「登录」，在浏览器里授权一次）'
   if (id === 'lobsterai') return '（打开 LobsterAI 桌面端登录一次会自动读；也可以点面板上的「登录」在浏览器里授权一次）'
+  if (id === 'tripo') return '（在面板点「配置凭据」，选择 Tripo Studio 站点并粘贴 ory_kratos_session 的值，请勿在聊天中发送）'
   if (id === 'qoder') return '（点面板上的「配置令牌」，添加 Qoder 个人访问令牌）'
   if (id === 'doubao') return '（点面板上的「配置 Cookie」）'
   return '（在面板上「配置凭据」，或在对应 App 里登录一次）'
@@ -72,7 +74,7 @@ export async function buildToolDefinitions({ runner, scheduler, config, state, p
       name: 'minimax_checkin',
       description:
         '自动签到领积分：给所有已配置的服务签到（MiniMax Code、WPS 灵犀、百度 DuMate、AStudio、Qoder、' +
-        'Trae、豆包、华为 CodeArts、腾讯 WorkBuddy（含国际版）、商汤小浣熊、天翼 AI（TeleAgent）、OfficeAce（华为云）、有道 LobsterAI，以及自定义服务）。' +
+        'Trae、豆包、华为 CodeArts、腾讯 WorkBuddy（含国际版）、商汤小浣熊、天翼 AI（TeleAgent）、OfficeAce（华为云）、有道 LobsterAI、Tripo AI，以及自定义服务）。' +
         '每个服务可以有多个账号，会逐个签、互不影响。' +
         '今天还没签就签，签过了就说已经签过。用户说「签到」「帮我领积分」时用它；不指定服务就全签。' +
         '（Epic 每周免费游戏不在这里签到：它是半自动领取，在面板「Epic 每周免费游戏」卡片里看本周送哪几款、领没领。）',
@@ -80,7 +82,7 @@ export async function buildToolDefinitions({ runner, scheduler, config, state, p
         provider: {
           type: 'string',
           enum: providerEnum(),
-          description: '只签某一个服务（minimax / lingxi / dumate / astudio / qoder / trae / doubao / codearts / buddy / buddy-intl / xiaohuanxiong / teleagent / officeace / lobsterai）；不填就全签',
+          description: '只签某一个服务（minimax / lingxi / dumate / astudio / qoder / trae / doubao / codearts / buddy / buddy-intl / xiaohuanxiong / teleagent / officeace / lobsterai / tripo）；不填就全签',
         },
         dryRun: { type: 'boolean', description: '只看签到表、不真的领（默认 false）' },
       }),

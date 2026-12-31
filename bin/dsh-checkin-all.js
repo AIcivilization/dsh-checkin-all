@@ -8,11 +8,12 @@
 //   dsh-checkin-all on | off            开 / 关自动签到
 //   dsh-checkin-all cron                给系统 crontab 用的静默签到
 //
-// 服务名：minimax（MiniMax Code）/ lingxi（WPS 灵犀）/ dumate（百度 DuMate）/ astudio（AStudio）/ qoder（Qoder）/ trae（Trae）/ doubao（豆包）/ codearts（华为 CodeArts）/ buddy（腾讯 WorkBuddy）/ buddy-intl（腾讯 WorkBuddy 国际版）/ xiaohuanxiong（商汤小浣熊）/ teleagent（天翼 AI）
+// 服务名：minimax（MiniMax Code）/ lingxi（WPS 灵犀）/ dumate（百度 DuMate）/ astudio（AStudio）/ qoder（Qoder）/ trae（Trae）/ doubao（豆包）/ codearts（华为 CodeArts）/ buddy（腾讯 WorkBuddy）/ buddy-intl（腾讯 WorkBuddy 国际版）/ xiaohuanxiong（商汤小浣熊）/ teleagent（天翼 AI）/ tripo（Tripo AI）
 //
 // 系统 crontab 里可以这样挂（不想依赖 DSH 常驻时）：
 //   5 10 * * * /path/to/dsh-checkin-all cron >> ~/.dsh/dsh-checkin-all/cron.log 2>&1
 
+import { saveTripoAccount } from '../lib/providers/tripo.js'
 import { Runner } from '../lib/runner.js'
 import { loadConfig, loadState, saveConfig, providerConfig } from '../lib/store.js'
 import { setManual, getManual, loadSecrets, addAccount, listAccounts } from '../lib/checkin-secrets.js'
@@ -32,6 +33,7 @@ function printPanel(panel, unit) {
   // 「每日登录积分」型服务（AStudio）：只显示今天一天，不显示「本周 7 天」
   if (panel.style === 'daily') {
     const day = panel.days[0]
+    if (day.points == null && panel.noteText) return console.log(`  ${panel.noteText}`)
     const tag = day.tag || (day.status === 3 ? '已到账' : '可领取')
     console.log(`  今天  +${String(day.points).padStart(5)}  ${tag}  ← 今天`)
     if (panel.accountCredits) console.log(`  账户累计 ${panel.accountCredits} ${unit}`)
@@ -209,17 +211,26 @@ async function main() {
     // 注意：外层 rest 已经滤掉了 - 开头的参数（连同标记），
     // 所以这里必须解析**原始 argv**，否则 --name 的值会被当成凭据的一部分。
     let name = ''
-    let regionArg = 'cn'
+    let regionArg = ''
     const args = []
     for (let i = 1; i < argv.length; i += 1) {
       const a = argv[i]
       if (a === '--name' || a === '-n') { name = String(argv[i + 1] || ''); i += 1 }
-      else if (a === '--region') { regionArg = String(argv[i + 1] || 'cn'); i += 1 }
+      else if (a === '--region') { regionArg = String(argv[i + 1] || ''); i += 1 }
       else if (a.startsWith('-')) { /* 其它 flag 忽略 */ }
       else args.push(a)
     }
     const provider = args[0]
-    const value = args.slice(1).join(' ').trim()
+    let value = args.slice(1).join(' ').trim()
+    if (provider === 'tripo' && flags.has('--stdin')) {
+      if (value || process.stdin.isTTY) throw new Error('请通过管道向 --stdin 传入 ory_kratos_session 的值')
+      process.stdin.setEncoding('utf8')
+      for await (const chunk of process.stdin) {
+        value += chunk
+        if (value.length > 8192) throw new Error('Tripo AI 凭据过长')
+      }
+      value = value.trim()
+    }
     if (!provider || !value) {
       console.error('用法：dsh-checkin-all set <服务> <值> [--name 备注名]')
       console.error('  lingxi   → wps_sid 的值')
@@ -231,6 +242,7 @@ async function main() {
       console.error('  buddy-intl → access_token（国际版，等同 buddy --region intl）')
       console.error('  xiaohuanxiong → xhx_token 的值，或整条 Cookie')
       console.error('  teleagent → operationToken 的值，或整条 Cookie')
+      console.error('  tripo → --region cn|global --stdin（从标准输入读取 ory_kratos_session 的值）')
       console.error('  lobsterai → accessToken，或 accessToken,refreshToken（逗号分隔；也可以直接粘贴 {"accessToken":"…","refreshToken":"…"}）')
       process.exitCode = 2
       return
@@ -267,6 +279,8 @@ async function main() {
       entry = value.includes('=')
         ? { cookie: value }
         : { cookie: `xhx_token=${value}`, token: value }
+    } else if (provider === 'tripo') {
+      entry = { region: regionArg === 'intl' ? 'global' : regionArg, session: value }
     } else if (provider === 'teleagent') {
       // 整条 Cookie 里有 = 就整条存，否则当成裸 operationToken
       entry = value.includes('=')
@@ -302,14 +316,15 @@ async function main() {
       } catch { /* 不是 JWT 也不拦着 */ }
       entry = { accessToken, ...(refreshToken ? { refreshToken } : {}), ...(userId ? { userId } : {}), ...(yid ? { yid } : {}) }
     } else {
-      console.error(`不认识的服务：${provider}（lingxi / dumate / astudio / trae / codearts / buddy / buddy-intl / xiaohuanxiong / teleagent / lobsterai）`)
+      console.error(`不认识的服务：${provider}（lingxi / dumate / astudio / trae / codearts / buddy / buddy-intl / xiaohuanxiong / teleagent / lobsterai / tripo）`)
       process.exitCode = 2
       return
     }
 
     // 国际版和国内版共用 manual.buddy.accounts[]，用 region 区分
     const storeKey = provider === 'buddy-intl' ? 'buddy' : provider
-    const record = await addAccount(storeKey, { ...entry, ...(name ? { name } : {}) })
+    const fields = { ...entry, ...(name ? { name } : {}) }
+    const record = provider === 'tripo' ? await saveTripoAccount(fields) : await addAccount(storeKey, fields)
     const total = (await listAccounts(storeKey)).length
     console.log(`已添加 ${provider} 账号 #${record.id}${name ? `（${name}）` : ''}，现在共 ${total} 个账号`)
     return
@@ -340,7 +355,8 @@ async function main() {
   dsh-checkin-all status              所有服务：登录状态 + 本周签到表
   dsh-checkin-all checkin [服务]      立刻签到（--dry 只看不领）
   dsh-checkin-all login [服务]        登录（minimax、epic 设备码 / codearts、buddy、buddy-intl、lobsterai 浏览器授权 / xiaohuanxiong、teleagent 弹窗口自登）
-  dsh-checkin-all set <服务> <值>     手动配置凭据（lingxi/dumate/astudio/trae/codearts/buddy/buddy-intl/xiaohuanxiong/teleagent/lobsterai）
+  dsh-checkin-all set <服务> <值>     手动配置凭据（lingxi/dumate/astudio/trae/codearts/buddy/buddy-intl/xiaohuanxiong/teleagent/lobsterai/tripo）
+  dsh-checkin-all set tripo --region cn|global --stdin  从标准输入读取 ory_kratos_session
   dsh-checkin-all unset <服务>        删除某个服务的手动凭据
   dsh-checkin-all time 08:30          改自动签到时间
   dsh-checkin-all on | off            开 / 关自动签到
